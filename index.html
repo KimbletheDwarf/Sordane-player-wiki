@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Skies of Sordane · Player Wiki</title>
+<meta name="claude:search" content="A private player wiki for a tabletop campaign that shows only what one character knows. Linked notes on people, places, sessions and world lore in a searchable sidebar, with a highlighted box for what only that character knows. Works like a small Obsidian or fan wiki.">
+<meta name="color-scheme" content="light">
+<style>
+  /* VOICE: a ship's journal kept by one crew member
+     IDEA: each player opens their own copy of the campaign wiki
+     PICTURE: the page itself, parchment with a teal box for private knowledge
+     COLOUR and TYPE: sandstone paper, terracotta titles, the teal sordalite glow as the one accent; Georgia serif
+     LAYOUT: sidebar of pages left, reading column right, stacks on phones */
+  :root { --paper:#f4ead9; --paper-2:#ece0c9; --paper-3:#fbf6ec; --ink:#3a2a1d; --ink-soft:#6e5a46; --rule:#d6c3a3;
+          --terra:#a5502c; --teal:#1b8584; --teal-wash:#e1efe9; }
+  * { box-sizing:border-box; min-width:0; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--paper); color:var(--ink); font:17px/1.6 Georgia,"Iowan Old Style","Palatino Linotype",serif; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  a { color:var(--teal); }
+  #app { display:grid; grid-template-columns:290px 1fr; grid-template-rows:auto 1fr; height:100%; }
+  header { grid-column:1/-1; display:flex; align-items:center; gap:14px; padding:12px 22px; border-bottom:1px solid var(--rule); background:var(--paper-2); }
+  header .site { font-variant:small-caps; letter-spacing:.06em; color:var(--terra); font-size:15px; }
+  header .who { font-size:21px; font-weight:bold; }
+  header .who small { font-weight:normal; color:var(--ink-soft); font-size:15px; }
+  #menu { display:none; margin-left:auto; background:none; border:1px solid var(--rule); border-radius:6px; padding:8px 12px; font:inherit; color:var(--ink); min-height:44px; }
+  nav { border-right:1px solid var(--rule); overflow-y:auto; padding:16px 14px 40px; }
+  nav input { width:100%; padding:9px 10px; font:inherit; font-size:16px; border:1px solid var(--rule); border-radius:6px; background:var(--paper-3); color:var(--ink); }
+  nav input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  nav h3 { font-size:12px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); margin:18px 6px 4px; font-weight:normal; }
+  nav h3 span { float:right; }
+  nav a { display:block; padding:3px 8px; border-radius:5px; color:var(--ink); text-decoration:none; font-size:15.5px; }
+  nav a:hover { background:var(--paper-2); }
+  nav a.active { background:var(--terra); color:#fff; }
+  nav a .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--teal); margin-left:6px; vertical-align:middle; }
+  nav a.active .dot { background:#fff; }
+  nav .foot { margin-top:28px; font-size:14px; color:var(--ink-soft); }
+  nav .foot button { background:none; border:0; padding:0; color:var(--teal); font:inherit; cursor:pointer; text-decoration:underline; }
+  main { overflow-y:auto; padding:34px 48px 80px; }
+  article { max-width:720px; }
+  article h1 { font-size:34px; line-height:1.15; margin:0 0 6px; color:var(--terra); font-weight:normal; text-wrap:balance; }
+  .crumb { color:var(--ink-soft); font-size:14px; margin-bottom:22px; }
+  article h3 { font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:26px 0 8px; color:var(--ink-soft); }
+  article h4 { font-size:16px; margin:20px 0 6px; }
+  section.own { background:var(--teal-wash); border:1px solid #a9cfc4; border-left:5px solid var(--teal); border-radius:8px; padding:12px 18px 4px; margin:26px 0; }
+  section.own > h2 { color:var(--teal); font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 8px; }
+  section.own > h2::before { content:"✦ "; }
+  a.wl { text-decoration:none; border-bottom:1px dotted var(--teal); }
+  a.wl:hover { border-bottom-style:solid; }
+  ul, ol { padding-left:22px; } li { margin:4px 0; }
+  blockquote { margin:14px 0; padding:4px 14px; border-left:3px solid var(--rule); color:var(--ink-soft); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; margin:12px 0; font-size:15.5px; }
+  td, th { border:1px solid var(--rule); padding:4px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--paper-2); }
+  code { background:var(--paper-2); padding:0 4px; border-radius:3px; }
+  .backlinks { margin-top:40px; padding-top:14px; border-top:1px solid var(--rule); font-size:15px; color:var(--ink-soft); }
+  .backlinks a { margin-right:12px; display:inline-block; }
+  .home-list a { display:inline-block; margin:2px 14px 2px 0; }
+  .card { background:var(--paper-3); border:1px solid var(--rule); border-radius:8px; padding:12px 18px; margin:22px 0; }
+  .card h2 { font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 8px; color:var(--ink-soft); }
+  .muted { color:var(--ink-soft); }
+  #gate { max-width:520px; margin:12vh auto; padding:0 20px; }
+  #gate h1 { color:var(--terra); font-weight:normal; font-size:34px; margin:0 0 8px; }
+  #gate li { margin:10px 0; }
+  .demo { border:1px dashed var(--terra); border-radius:8px; padding:10px 16px; margin-top:24px; }
+  .demo p { margin:6px 0; font-size:14px; color:var(--ink-soft); }
+  @media (max-width:760px) {
+    #app { grid-template-columns:1fr; }
+    #menu { display:block; }
+    nav { display:none; border-right:0; border-bottom:1px solid var(--rule); max-height:60vh; }
+    body.menu-open nav { display:block; }
+    main { padding:22px 20px 60px; }
+    article h1 { font-size:28px; }
+  }
+  figure.pic { margin:18px 0; }
+  figure.pic img { max-width:100%; height:auto; border-radius:6px; border:1px solid var(--rule); cursor:zoom-in; display:block; }
+  figure.pic figcaption { font-size:14px; color:var(--ink-soft); margin-top:6px; }
+  img.pic-inline { max-height:1.6em; vertical-align:middle; cursor:zoom-in; }
+  #zoom { position:fixed; inset:0; background:rgba(30,20,12,.88); z-index:50; overflow:auto; display:flex; flex-direction:column; align-items:center; padding:20px; }
+  #zoom[hidden] { display:none; }
+  #zoom img { max-width:100%; max-height:calc(100vh - 80px); cursor:zoom-in; border-radius:4px; background:#fff; }
+  #zoom.full img { max-width:none; max-height:none; cursor:zoom-out; }
+  #zoom p { color:#e9dcc6; font:13px system-ui,sans-serif; margin:10px 0 0; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>Skies of Sordane</h1>
+  <p id="gate-msg">Opening your journal…</p>
+  <div id="gate-extra"></div>
+</div>
+<div id="app" hidden>
+  <header>
+    <div>
+      <div class="site" id="site"></div>
+      <div class="who" id="who"></div>
+    </div>
+    <button id="menu" type="button">Pages</button>
+  </header>
+  <nav>
+    <input id="q" type="search" placeholder="Search…" autocomplete="off" aria-label="Search pages">
+    <div id="list"></div>
+    <div class="foot">Not you? <button type="button" id="logout">Forget this device</button></div>
+  </nav>
+  <main><article id="page"></article></main>
+</div>
+
+<script>
+{
+const DEMO = null;
+const STORE = "sordane-wiki-key";
+let memKey = null;
+
+/* ---------- tiny markdown renderer (same one the DM page uses) ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let ASSETS = {};
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\(asset:([A-Za-z0-9._-]+)\)/g, (m, cap, name) => ASSETS[name] ? `<img class="pic-inline" src="${ASSETS[name]}" alt="${cap}" data-zoom="${name}">` : "");
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\[([^\]]+)\]\(#([a-z0-9-]+)\)/g, '<a class="wl" href="#$2">$1</a>');
+  s = s.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*\w])\*([^*\s](?:[^*]*?[^*\s])?)\*(?![*\w])/g, "$1<em>$2</em>");
+  return s;
+}
+const indentOf = l => l.length - l.trimStart().length;
+const isItem = l => /^\s*([-*]|\d+\.)\s+/.test(l);
+function md(src) {
+  const lines = String(src || "").replace(/\r/g, "").split("\n");
+  const n = lines.length; let i = 0, out = "";
+  function list(idx) {
+    const base = indentOf(lines[idx]); const ordered = /^\s*\d+\./.test(lines[idx]);
+    let html = ordered ? "<ol>" : "<ul>";
+    while (idx < n) {
+      const l = lines[idx];
+      if (!l.trim()) { let j = idx + 1; while (j < n && !lines[j].trim()) j++; if (j < n && indentOf(lines[j]) >= base && isItem(lines[j])) { idx = j; continue; } break; }
+      const ind = indentOf(l);
+      if (ind < base || (ind === base && !isItem(l))) break;
+      if (ind > base) { const r = list(idx); html += r[0]; idx = r[1]; continue; }
+      let text = l.replace(/^\s*([-*]|\d+\.)\s+/, ""); idx++; let sub = "";
+      while (idx < n && lines[idx].trim() && indentOf(lines[idx]) > base) {
+        if (isItem(lines[idx])) { const r = list(idx); sub += r[0]; idx = r[1]; }
+        else { text += " " + lines[idx].trim(); idx++; }
+      }
+      html += "<li>" + inline(text) + sub + "</li>";
+    }
+    return [html + (ordered ? "</ol>" : "</ul>"), idx];
+  }
+  const cells = l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  while (i < n) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    let m;
+    if ((m = l.match(/^\s*!\[([^\]]*)\]\(asset:([A-Za-z0-9._-]+)\)\s*$/))) {
+      if (ASSETS[m[2]]) out += `<figure class="pic"><img src="${ASSETS[m[2]]}" alt="${esc(m[1])}" data-zoom="${esc(m[2])}" loading="lazy">${m[1] ? `<figcaption>${inline(m[1])}</figcaption>` : ""}</figure>`;
+      i++; continue;
+    }
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { const lv = Math.min(m[1].length + 1, 4); out += `<h${lv}>${inline(m[2])}</h${lv}>`; i++; continue; }
+    if (/^\s*\|/.test(l)) {
+      const rows = []; while (i < n && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      let head = null; if (rows.length > 1 && /^\s*\|[\s\-:|]+\|?\s*$/.test(rows[1])) { head = cells(rows[0]); rows.splice(0, 2); }
+      out += '<div class="scroll"><table>' + (head && head.some(Boolean) ? "<thead><tr>" + head.map(c => "<th>" + inline(c) + "</th>").join("") + "</tr></thead>" : "") +
+        "<tbody>" + rows.filter(r => !/^\s*\|[\s\-:|]+\|?\s*$/.test(r)).map(r => "<tr>" + cells(r).map(c => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+      continue;
+    }
+    if (/^\s*>/.test(l)) { const q = []; while (i < n && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, "")); out += "<blockquote>" + md(q.join("\n")) + "</blockquote>"; continue; }
+    if (isItem(l)) { const r = list(i); out += r[0]; i = r[1]; continue; }
+    const para = [];
+    while (i < n && lines[i].trim() && !/^(#{1,4})\s/.test(lines[i]) && !/^\s*\|/.test(lines[i]) && !/^\s*>/.test(lines[i]) && !isItem(lines[i])) para.push(lines[i++].trim());
+    out += "<p>" + inline(para.join(" ")) + "</p>";
+  }
+  return out;
+}
+
+/* ---------- crypto ---------- */
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const fromB64url = s => fromB64(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+async function openSealed(keyB64url, sealed) {
+  const key = await crypto.subtle.importKey("raw", fromB64url(keyB64url), "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(sealed.iv) }, key, fromB64(sealed.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+/* ---------- who is reading ---------- */
+function readCreds() {
+  const h = location.hash.replace(/^#/, "");
+  if (h.startsWith("p=")) {
+    const q = new URLSearchParams(h);
+    const creds = { p: q.get("p"), k: q.get("k") };
+    if (creds.p && creds.k) {
+      memKey = creds;
+      try { localStorage.setItem(STORE, JSON.stringify(creds)); } catch (e) {}
+      history.replaceState(null, "", location.pathname + location.search + "#home");
+      return creds;
+    }
+  }
+  if (memKey) return memKey;
+  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.p && s.k) return (memKey = s); } catch (e) {}
+  return null;
+}
+
+function showGate(msg) {
+  document.getElementById("app").hidden = true;
+  document.getElementById("gate").hidden = false;
+  document.getElementById("gate-msg").textContent = msg;
+  const extra = document.getElementById("gate-extra");
+  if (DEMO) {
+    extra.innerHTML = '<div class="demo"><p><strong>Demo only.</strong> The real site never lists these. Each player just gets their own link.</p><ul>' +
+      DEMO.map(d => `<li><a href="${esc(d.href)}">${esc(d.name)}</a> <span class="muted">(${esc(d.player)})</span></li>`).join("") +
+      '</ul><p><a href="dm.html">DM view</a> (password protected)</p></div>';
+  } else extra.innerHTML = "";
+}
+
+/* ---------- the wiki ---------- */
+let DATA = null, bySlug = {}, backlinks = {};
+
+function renderList(filter) {
+  const q = (filter || "").trim().toLowerCase();
+  let html = '<a href="#home" data-slug="home">Home</a>', folder = null;
+  const counts = {};
+  DATA.pages.forEach(p => counts[p.folder] = (counts[p.folder] || 0) + 1);
+  for (const p of DATA.pages) {
+    if (q && !(p.title + " " + p.general + " " + p.mine).toLowerCase().includes(q)) continue;
+    if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}${q ? "" : `<span>${counts[folder]}</span>`}</h3>`; }
+    html += `<a href="#${p.slug}" data-slug="${p.slug}">${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}</a>`;
+  }
+  document.getElementById("list").innerHTML = html;
+  markActive();
+}
+function markActive() {
+  const cur = location.hash.replace(/^#/, "") || "home";
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.slug === cur));
+}
+function home() {
+  const own = DATA.pages.filter(p => p.own);
+  const sessions = DATA.pages.filter(p => p.folder === "Sessions");
+  const folders = [...new Set(DATA.pages.map(p => p.folder))];
+  let h = `<h1>${esc(DATA.viewer.name)}'s Journal</h1><div class="crumb">${DATA.pages.length} pages · updated ${esc(new Date(DATA.built).toLocaleDateString())}</div>`;
+  h += `<p>Everything here is what ${esc(DATA.viewer.name)} knows so far. Some of it the whole crew knows; the teal boxes are just yours.</p>`;
+  h += `<section class="own"><h2>Pages where ${esc(DATA.viewer.name)} knows more</h2>` +
+       (own.length ? `<p class="home-list">${own.map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p>` : `<p class="muted">Nothing yet.</p>`) + `</section>`;
+  if (sessions.length) h += `<div class="card"><h2>Sessions</h2><p class="home-list">${sessions.slice().reverse().map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p></div>`;
+  h += `<div class="card"><h2>Sections</h2><p class="home-list">${folders.map(f => { const first = DATA.pages.find(p => p.folder === f); return `<a class="wl" href="#${first.slug}">${esc(f)}</a>`; }).join("")}</p></div>`;
+  return h;
+}
+function route() {
+  if (!DATA) return;
+  const slug = location.hash.replace(/^#/, "");
+  const el = document.getElementById("page");
+  const p = bySlug[slug];
+  if (!p) { el.innerHTML = home(); document.title = DATA.viewer.name + " · " + DATA.site; }
+  else {
+    let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}</div>${md(p.general)}`;
+    if (p.mine) h += `<section class="own"><h2>What ${esc(DATA.viewer.name)} knows</h2>${md(p.mine)}</section>`;
+    const bl = (backlinks[p.slug] || []).filter(s => s !== p.slug);
+    if (bl.length) h += `<div class="backlinks">Mentioned in: ${bl.map(s => `<a class="wl" href="#${s}">${esc(bySlug[s].title)}</a>`).join("")}</div>`;
+    el.innerHTML = h;
+    document.title = p.title + " · " + DATA.viewer.name;
+  }
+  document.querySelector("main").scrollTop = 0;
+  document.body.classList.remove("menu-open");
+  markActive();
+}
+
+async function start() {
+  const creds = readCreds();
+  if (!creds) { showGate("This journal is private. Ask your DM for your link."); return; }
+  try {
+    const res = await fetch(`data/${encodeURIComponent(creds.p)}.json`, { cache: "no-store" });
+    if (!res.ok) throw new Error("missing");
+    DATA = await openSealed(creds.k, await res.json());
+  } catch (e) {
+    try { localStorage.removeItem(STORE); } catch (x) {}
+    memKey = null;
+    showGate("That link didn't work. It may be old. Ask your DM for a fresh one.");
+    return;
+  }
+  ASSETS = DATA.assets || {};
+  bySlug = Object.fromEntries(DATA.pages.map(p => [p.slug, p]));
+  backlinks = {};
+  for (const p of DATA.pages) {
+    for (const m of (p.general + "\n" + p.mine).matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
+      (backlinks[m[1]] = backlinks[m[1]] || []);
+      if (!backlinks[m[1]].includes(p.slug)) backlinks[m[1]].push(p.slug);
+    }
+  }
+  document.getElementById("gate").hidden = true;
+  document.getElementById("app").hidden = false;
+  document.getElementById("site").textContent = DATA.site;
+  document.getElementById("who").innerHTML = `${esc(DATA.viewer.name)} <small>· what ${esc(DATA.viewer.name)} knows</small>`;
+  renderList();
+  route();
+}
+
+document.getElementById("q").addEventListener("input", e => renderList(e.target.value));
+document.getElementById("menu").addEventListener("click", () => document.body.classList.toggle("menu-open"));
+document.getElementById("logout").addEventListener("click", () => {
+  try { localStorage.removeItem(STORE); } catch (e) {}
+  memKey = null; DATA = null;
+  history.replaceState(null, "", location.pathname + location.search);
+  showGate("Signed out on this device. Open your link again to come back.");
+});
+document.addEventListener("click", e => {
+  const img = e.target.closest("img[data-zoom]");
+  if (img) { const z = document.getElementById("zoom"); document.getElementById("zoomimg").src = img.src; z.classList.remove("full"); z.hidden = false; return; }
+  if (e.target.id === "zoomimg") { document.getElementById("zoom").classList.toggle("full"); return; }
+  if (e.target.id === "zoom" || e.target.closest("#zoom p")) document.getElementById("zoom").hidden = true;
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("zoom").hidden = true; });
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#p=")) { DATA = null; start(); } else route();
+});
+start();
+}
+</script>
+<div id="zoom" hidden><img id="zoomimg" alt=""><p>Click the picture to switch between fit and full size. Esc or click outside to close.</p></div>
+</body>
+</html>
