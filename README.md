@@ -37,6 +37,11 @@ Everything in `data/` is encrypted. Nothing readable is stored in this repo.
 
 - **Edit:** open `dm.html`, pick a note, and write in "Everyone sees" or in one
   player's box. The right-hand side previews exactly what each player gets.
+- **Who knows what:** each note has a **Who knows this** row of topics. Tick
+  **Common knowledge** and everyone gets the full page. Tick only topics, and the
+  players who have one of them get the full page while the rest get a short
+  teaser. **Learned in play** gives everyone the full page in one click, and
+  **Player topics** in the top bar sets which topics each character has.
 - **Publish:** click **Save**. It runs the spoiler check, then writes the
   encrypted files to this repo. Players see the change about a minute later.
 - **Send links:** click **Player links**, copy each one, and send it privately.

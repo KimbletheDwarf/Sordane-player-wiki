@@ -1,0 +1,11 @@
+# Only index.html, dm.html and the encrypted data/*.json belong here.
+# Anything below would be plaintext notes or build inputs landing here by mistake.
+layer.json
+!data/layer.json
+*.plain.json
+vault_notes.json
+handwritten/
+tools/
+site/
+node_modules/
+__pycache__/

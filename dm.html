@@ -58,6 +58,19 @@
   .nl.on.hidden .tt { color:#fff; }
   .pd { width:8px; height:8px; border-radius:50%; flex:none; }
   .warn { color:var(--bad); font:12px system-ui,sans-serif; }
+  .tp { flex:none; font:11px system-ui,sans-serif; color:var(--teal); border:1px solid currentColor; border-radius:9px; padding:0 5px; }
+  .nl.on .tp { color:#fff; }
+  .inline { display:flex; align-items:center; gap:6px; color:var(--ink); font-size:14px; margin:8px 0 0; }
+  .inline input { width:auto; }
+  #teaserbox { margin-top:12px; padding-top:10px; border-top:1px dashed var(--rule); }
+  #teaserbox textarea { min-height:60px; }
+  .page .known { color:var(--teal); }
+  .page .heard { color:var(--ink-soft); font-style:italic; border-top:1px dashed var(--rule); padding-top:10px; }
+  .ptable { border-collapse:collapse; font:14px system-ui,sans-serif; width:100%; }
+  .ptable th, .ptable td { border-bottom:1px solid var(--rule); padding:6px 8px; text-align:center; vertical-align:middle; }
+  .ptable th:first-child, .ptable td:first-child { text-align:left; }
+  .ptable thead th { font-weight:600; font-size:12.5px; vertical-align:bottom; }
+  .ptable input { width:auto; }
   #editor { overflow-y:auto; padding:18px 22px 60px; border-right:1px solid var(--rule); }
   #preview { overflow-y:auto; padding:18px 22px 60px; background:var(--paper-3); }
   .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 14px; margin:12px 0 18px; }
@@ -141,6 +154,7 @@
     <div class="t">DM View <small id="counts"></small></div>
     <span id="status"></span>
     <button type="button" id="b-check">Spoiler check</button>
+    <button type="button" id="b-topics">Player topics</button>
     <button type="button" id="b-images">Images</button>
     <button type="button" id="b-links">Player links</button>
     <button type="button" id="b-settings">GitHub</button>
@@ -164,6 +178,13 @@
   <h2>Player links</h2>
   <p class="muted" style="font:14px system-ui,sans-serif">Send each player their own link. The key at the end is what unlocks their journal, so don't post them in a shared channel. Making a new key breaks the old link once you save.</p>
   <div id="linkrows"></div>
+  <div class="actions"><button type="button" data-close>Done</button></div>
+</div></div>
+
+<div class="panel" id="p-topics" hidden><div class="sheet" style="max-width:860px">
+  <h2>Player topics</h2>
+  <p class="muted" style="font:14px system-ui,sans-serif">What each character knows well. A note tagged with a topic shows in full to the players ticked for it; everyone else gets the short teaser. Changes go live when you Save.</p>
+  <div class="scroll" id="topicrows"></div>
   <div class="actions"><button type="button" data-close>Done</button></div>
 </div></div>
 
@@ -277,16 +298,50 @@ const stripLocked = t => String(t || "").split("\n").filter(l => !l.includes(LOC
 const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "page";
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/* knowledge topics: a note with no topics is common knowledge, exactly as before */
+const TEASER_MAX = 220;
+const topicsOf = n => (n.topics && n.topics.length) ? n.topics : ["common"];
+const count = (s, sub) => s.split(sub).length - 1;
+const balanced = s => count(s, "[[") === count(s, "]]") && count(s, "**") % 2 === 0;
+function autoTeaser(general) {
+  const keep = [];
+  for (const raw of stripLocked(general).split("\n")) {
+    const l = raw.trim();
+    if (/^#{1,4}\s/.test(l)) { if (keep.length) break; continue; }
+    if (!l || l.startsWith("![[") || l.startsWith("|")) continue;
+    keep.push(l.replace(/^(?:>\s?|[-*]\s+|\d+\.\s+)/, ""));
+  }
+  const text = keep.join(" ").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const ends = [];
+  for (const m of text.matchAll(/[.!?]+["'\u201d\u2019)*_]*(?=\s|$)/g)) { const e = m.index + m[0].length; if (balanced(text.slice(0, e))) ends.push(e); }
+  if (ends.length && ends[0] <= TEASER_MAX + 80) return text.slice(0, ends.length > 1 && ends[1] <= TEASER_MAX ? ends[1] : ends[0]);
+  if (text.length <= TEASER_MAX) return text;
+  for (let i = TEASER_MAX; i > 0; i--) if (text[i] === " " && balanced(text.slice(0, i))) return text.slice(0, i) + "\u2026";
+  return text.slice(0, TEASER_MAX) + "\u2026";
+}
+function shownFor(layer, n, pid) {
+  const general = stripLocked(n.general), t = topicsOf(n);
+  if (t.includes("common")) return { general, brief: false, knownFor: "" };
+  const mine = (layer.player_topics || {})[pid] || [];
+  const hit = t.find(x => mine.includes(x));
+  if (hit) return { general, brief: false, knownFor: ((layer.topics || {})[hit] || {}).label || hit };
+  const teaser = n.teaser_off ? "" : (stripLocked(n.teaser) || autoTeaser(general));
+  return { general: teaser, brief: !!teaser && teaser !== general, knownFor: "" };
+}
+const viewerTopics = (layer, pid) => ((layer.player_topics || {})[pid] || []).map(t => ((layer.topics || {})[t] || {}).label || t);
+
 function buildPlayer(layer, pid) {
   const notes = layer.notes, visible = new Map(), used = new Set();
   notes.forEach((n, i) => {
     if (n.hold) return;
-    const general = stripLocked(n.general), mine = stripLocked((n.players || {})[pid]);
+    const shown = shownFor(layer, n, pid);
+    const general = shown.general, mine = stripLocked((n.players || {})[pid]);
     if (!general && !mine) return;
     let slug = slugify(n.title);
     while (used.has(slug)) slug += "-2";
     used.add(slug);
-    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, mine, _i: i });
+    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, mine, brief: shown.brief, knownFor: shown.knownFor, _i: i });
   });
   const lookup = new Map();
   notes.forEach((n, i) => {
@@ -362,7 +417,7 @@ async function sealPlayer(keyB64url, obj) {
 
 /* ================= state ================= */
 let LAST_TA = null;
-let PW = null, LAYER = null, SEL = 0, DIRTY = false, previewFor = null, GH = null, draftTimer = null;
+let PW = null, LAYER = null, SEL = 0, DIRTY = false, previewFor = null, GH = null, draftTimer = null, LOADED = null;
 const DRAFT = "sordane-dm-draft", GHKEY = "sordane-dm-github";
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -395,7 +450,7 @@ $("lockform").addEventListener("submit", async e => {
     $("lockerr").textContent = err.message === "nofile" ? "Couldn't load the notes file." : "That password didn't work.";
     return;
   }
-  PW = pw; $("pw").value = ""; $("lockerr").textContent = "";
+  PW = pw; $("pw").value = ""; $("lockerr").textContent = ""; LOADED = LAYER.updated || null;
   try { const g = store.get(GHKEY); GH = g ? await openPw(PW, JSON.parse(g)) : null; } catch (e) { GH = null; }
   $("lock").hidden = true; $("app").hidden = false;
   previewFor = Object.keys(LAYER.players)[0];
@@ -437,8 +492,10 @@ function noteFlags(n) {
   const has = players().filter(([pid]) => stripLocked((n.players || {})[pid]));
   return { general: !!stripLocked(n.general), has, hidden: n.hold || (!stripLocked(n.general) && !has.length) };
 }
+const topicList = () => { const t = LAYER.topics || {}; return [["common", t.common || { label: "Common knowledge" }], ...Object.entries(t).filter(([id]) => id !== "common")]; };
+const topicLabel = id => (topicList().find(([x]) => x === id) || [0, { label: id }])[1].label;
 function buildFilter() {
-  const opts = [["all", "All notes"], ["shared", "Everyone sees"], ["private", "Has private sections"], ...players().map(([pid, p]) => ["p:" + pid, `${p.name} knows more`]), ["hidden", "DM only (not published)"], ["hold", "On hold"], ["drafts", "Has DM notes"]];
+  const opts = [["all", "All notes"], ["shared", "Everyone sees"], ["private", "Has private sections"], ...players().map(([pid, p]) => ["p:" + pid, `${p.name} knows more`]), ["brief", "Brief for some players"], ...topicList().filter(([id]) => id !== "common").map(([id, t]) => ["t:" + id, "Topic: " + t.label]), ["hidden", "DM only (not published)"], ["hold", "On hold"], ["drafts", "Has DM notes"]];
   $("filter").innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
   $("folders").innerHTML = [...new Set(LAYER.notes.map(n => n.folder))].map(f => `<option value="${esc(f)}">`).join("");
 }
@@ -458,8 +515,10 @@ function renderList() {
     if (f === "hidden" && !fl.hidden) continue;
     if (f === "drafts" && !(n.dm || "").trim()) continue;
     if (f === "hold" && !n.hold) continue;
+    if (f === "brief" && topicsOf(n).includes("common")) continue;
+    if (f.startsWith("t:") && !topicsOf(n).includes(f.slice(2))) continue;
     if (n.folder !== folder) { folder = n.folder; html += `<h3>${esc(folder)}</h3>`; }
-    html += `<button type="button" class="nl${i === SEL ? " on" : ""}${fl.hidden ? " hidden" : ""}" data-i="${i}"><span class="tt">${n.hold ? "⏸ " : ""}${esc(n.title)}</span>${fl.has.map(([pid, p]) => `<span class="pd" style="background:${pcColor(pid)}" title="${esc(p.name)}"></span>`).join("")}</button>`;
+    html += `<button type="button" class="nl${i === SEL ? " on" : ""}${fl.hidden ? " hidden" : ""}" data-i="${i}"><span class="tt">${n.hold ? "⏸ " : ""}${esc(n.title)}</span>${topicsOf(n).includes("common") ? "" : `<span class="tp" title="Brief for players without: ${esc(topicsOf(n).map(topicLabel).join(", "))}">${topicsOf(n).length}</span>`}${fl.has.map(([pid, p]) => `<span class="pd" style="background:${pcColor(pid)}" title="${esc(p.name)}"></span>`).join("")}</button>`;
   }
   $("nlist").innerHTML = html || '<p class="muted" style="font-size:14px;padding:6px">No notes match.</p>';
 }
@@ -486,6 +545,17 @@ function openNote(i) {
     <div class="box">
       <h4>Everyone sees <small>the main text of the page, for the whole party</small></h4>
       <textarea id="f-general" rows="10" aria-label="Text everyone sees">${esc(n.general || "")}</textarea>
+    </div>
+    <div class="box">
+      <h4>Who knows this <small>tick Common knowledge and everyone gets the full page</small></h4>
+      <div class="checks">${topicList().map(([id, t]) => `<label><input type="checkbox" data-topic="${esc(id)}"${topicsOf(n).includes(id) ? " checked" : ""}> ${esc(t.label)}</label>`).join("")}</div>
+      <p class="hint" id="whoknows"></p>
+      <div id="teaserbox">
+        <label for="f-teaser">Teaser: what players without those topics get instead. Leave it empty to use the opening of the page, shown in grey.</label>
+        <textarea id="f-teaser" rows="2" aria-label="Teaser">${esc(n.teaser || "")}</textarea>
+        <label class="inline"><input type="checkbox" id="f-teaseroff"${n.teaser_off ? " checked" : ""}> No teaser: hide this page completely from players without the topic</label>
+        <div style="margin-top:10px"><button type="button" id="b-learned">Learned in play: give everyone the full page</button></div>
+      </div>
     </div>
     ${players().map(([pid, p]) => `
     <div class="box player" style="--pc:${pcColor(pid)}">
@@ -516,15 +586,39 @@ function openNote(i) {
     else if (t.id === "f-folder") n.folder = t.value || "General";
     else if (t.id === "f-general") n.general = t.value;
     else if (t.id === "f-dm") n.dm = t.value;
+    else if (t.id === "f-teaser") n.teaser = t.value;
+    else if (t.id === "f-teaseroff") n.teaser_off = t.checked;
+    else if (t.dataset.topic) {
+      const ids = [...ed.querySelectorAll("[data-topic]:checked")].map(x => x.dataset.topic);
+      n.topics = ids.length ? ids : ["common"];
+      if (!ids.length) ed.querySelector('[data-topic="common"]').checked = true;
+      renderList();
+    }
     else if (t.id === "f-hold") { n.hold = t.checked; renderList(); }
     else if (t.id === "f-aliases") n.aliases = uncsv(t.value);
     else if (t.id === "f-secret") n.secret_names = uncsv(t.value);
     else if (t.dataset.pid) n.players[t.dataset.pid] = t.value;
     else if (t.dataset.known) n.names_known_by = [...ed.querySelectorAll("[data-known]:checked")].map(x => x.dataset.known);
-    markDirty(); schedulePreview();
+    markDirty(); schedulePreview(); syncTopics();
     if (t.id === "f-title" || t.id === "f-folder" || t.dataset.pid || t.id === "f-general") clearTimeout(ed._lt), ed._lt = setTimeout(renderList, 400);
   };
   ed.onchange = ed.oninput;
+  const syncTopics = () => {
+    const common = topicsOf(n).includes("common");
+    const full = [], brief = [], none = [];
+    for (const [pid, p] of players()) { const s = shownFor(LAYER, n, pid); (s.brief ? brief : (s.general || common ? full : none)).push(p.name); }
+    $("whoknows").textContent = common ? "Everyone gets the full page." :
+      `Full page: ${full.join(", ") || "nobody"}. ${brief.length ? "Teaser only: " + brief.join(", ") + "." : ""} ${none.length ? "Nothing at all: " + none.join(", ") + "." : ""}`;
+    $("teaserbox").hidden = common;
+    $("f-teaser").placeholder = autoTeaser(n.general) || "(nothing to show: the page has no opening text)";
+    $("f-teaser").disabled = !!n.teaser_off;
+  };
+  syncTopics();
+  $("b-learned").onclick = () => {
+    n.topics = ["common", ...topicsOf(n).filter(x => x !== "common")];
+    ed.querySelector('[data-topic="common"]').checked = true;
+    markDirty(); syncTopics(); renderList(); renderPreview();
+  };
   let armed = false;
   $("b-del").onclick = () => {
     if (!armed) { armed = true; $("b-del").textContent = "Really delete? Click again"; setTimeout(() => { armed = false; const b = $("b-del"); if (b) b.textContent = "Delete note"; }, 4000); return; }
@@ -547,10 +641,12 @@ function renderPreview() {
   const leaks = leakCheck(LAYER, pid, one);
   let h = `<div class="pv-top"><label for="pv" style="margin:0">Preview as</label><select id="pv">${players().map(([id, p]) => `<option value="${id}"${id === pid ? " selected" : ""}>${esc(p.name)} (${esc(p.player)})</option>`).join("")}</select></div>`;
   if (leaks.length) h += `<div class="leaks"><strong>Spoiler warning for ${esc(pl.name)}:</strong><ul>${leaks.map(l => `<li>"${esc(l.name)}" shows here (secret from ${esc(l.src)})</li>`).join("")}</ul></div>`;
+  if (page && page.brief && !n.hold) h += `<div class="banner">${esc(pl.name)} gets the teaser only. They don't have this note's topics.</div>`;
   if (n.hold) h += `<div class="empty">On hold. Nobody sees this page until you untick Hold.</div>`;
   else if (!page) h += `<div class="empty">Not on ${esc(pl.name)}'s wiki. There's nothing here for them yet.</div>`;
   else {
-    h += `<div class="page"><h1>${esc(page.title)}</h1><div class="crumb">${esc(page.folder)}</div>${md(page.general)}`;
+    h += `<div class="page"><h1>${esc(page.title)}</h1><div class="crumb">${esc(page.folder)}${page.knownFor ? ` · <span class="known">✦ ${esc(page.knownFor)}</span>` : ""}</div>${md(page.general)}`;
+    if (page.brief && !page.mine) h += `<p class="heard">That's about all ${esc(pl.name)} has heard. Someone in the crew might know more.</p>`;
     if (page.mine) h += `<section class="own"><h2>What ${esc(pl.name)} knows</h2>${md(page.mine)}</section>`;
     h += `</div>`;
   }
@@ -573,6 +669,26 @@ $("b-check").onclick = () => {
   $("checkout").querySelectorAll("[data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); $("p-check").hidden = true; openNote(+a.dataset.goto); });
   $("p-check").hidden = false;
 };
+
+/* ================= player topics ================= */
+function renderTopics() {
+  const cols = topicList().filter(([id]) => id !== "common");
+  if (!cols.length) { $("topicrows").innerHTML = '<p class="muted">No topics are set up in these notes yet.</p>'; return; }
+  LAYER.player_topics = LAYER.player_topics || {};
+  $("topicrows").innerHTML = `<table class="ptable"><thead><tr><th></th>${cols.map(([, t]) => `<th>${esc(t.label)}</th>`).join("")}<th>Full pages</th><th>Brief</th></tr></thead><tbody>` +
+    players().map(([pid, p]) => {
+      const pages = buildPlayer(LAYER, pid), brief = pages.filter(x => x.brief).length;
+      return `<tr><td><span class="pd" style="display:inline-block;background:${pcColor(pid)}"></span> <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.player)}</span></td>` +
+        cols.map(([id, t]) => `<td><input type="checkbox" data-pt="${esc(pid)}" data-tid="${esc(id)}" aria-label="${esc(p.name)} knows ${esc(t.label)}"${(LAYER.player_topics[pid] || []).includes(id) ? " checked" : ""}></td>`).join("") +
+        `<td>${pages.length - brief}</td><td>${brief}</td></tr>`;
+    }).join("") + "</tbody></table>";
+  $("topicrows").querySelectorAll("[data-pt]").forEach(c => c.onchange = () => {
+    const pid = c.dataset.pt;
+    LAYER.player_topics[pid] = cols.map(([id]) => id).filter(id => $("topicrows").querySelector(`[data-pt="${pid}"][data-tid="${id}"]`).checked);
+    markDirty(); renderTopics(); openNote(SEL);
+  });
+}
+$("b-topics").onclick = () => { renderTopics(); $("p-topics").hidden = false; };
 
 /* ================= player links ================= */
 function linkFor(pid) { return new URL(`index.html#p=${pid}&k=${LAYER.keys[pid]}`, location.href).href; }
@@ -605,6 +721,16 @@ $("g-save").onclick = async () => {
   $("p-settings").hidden = true; setStatus(`Publishing to ${GH.owner}/${GH.repo}`);
 };
 const b64utf8 = s => toB64(enc.encode(s));
+/* The notes as published right now, straight from GitHub (the site itself can lag a few minutes). */
+async function publishedStamp() {
+  try {
+    const full = (GH.dir ? GH.dir + "/" : "") + "data/layer.json";
+    const api = `https://api.github.com/repos/${encodeURIComponent(GH.owner)}/${encodeURIComponent(GH.repo)}/contents/${full.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(GH.branch)}`;
+    const res = await fetch(api, { headers: { Authorization: `Bearer ${GH.token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+    if (!res.ok) return null;
+    return (await openPw(PW, await res.json())).updated || null;
+  } catch (e) { return null; }
+}
 async function ghPut(path, content, message) {
   const full = (GH.dir ? GH.dir + "/" : "") + path;
   const api = `https://api.github.com/repos/${encodeURIComponent(GH.owner)}/${encodeURIComponent(GH.repo)}/contents/${full.split("/").map(encodeURIComponent).join("/")}`;
@@ -620,18 +746,25 @@ $("b-save").onclick = async () => {
   try {
     const { out, total } = fullCheck();
     if (total) { await saveDraft(`Not published: ${total} spoiler problem${total > 1 ? "s" : ""} to fix first`); $("b-check").click(); return; }
-    LAYER.updated = new Date().toISOString();
     if (!GH) { DIRTY = true; await saveDraft("Saved in this browser only. Connect GitHub to publish."); return; }
+    setStatus("Checking for changes made elsewhere…");
+    const remote = await publishedStamp();
+    if (remote && LOADED && remote !== LOADED && btn.dataset.force !== remote) {
+      btn.dataset.force = remote; DIRTY = true;
+      await saveDraft("Not published: the notes were changed somewhere else after you opened this page. Reload to get them (your edits here are kept as a draft). Click Save again to publish over them anyway.");
+      return;
+    }
+    LAYER.updated = new Date().toISOString();
     setStatus("Publishing…");
     const stamp = LAYER.updated;
     const files = [["data/layer.json", JSON.stringify(await sealPw(PW, LAYER))]];
     for (const [pid, p] of players()) {
       const pages = out[pid].pages.map(({ _i, ...rest }) => rest);
-      files.push([`data/${pid}.json`, JSON.stringify(await sealPlayer(LAYER.keys[pid], { site: LAYER.site_title, viewer: { id: pid, name: p.name }, built: stamp, pages, assets: out[pid].pages.assets }))]);
+      files.push([`data/${pid}.json`, JSON.stringify(await sealPlayer(LAYER.keys[pid], { site: LAYER.site_title, viewer: { id: pid, name: p.name, topics: viewerTopics(LAYER, pid) }, built: stamp, pages, assets: out[pid].pages.assets }))]);
     }
     let k = 0;
     for (const [path, content] of files) { setStatus(`Publishing ${++k} of ${files.length}…`); await ghPut(path, content, `Update player wiki (${new Date().toLocaleString()})`); }
-    DIRTY = false; store.del(DRAFT);
+    DIRTY = false; store.del(DRAFT); LOADED = stamp; delete btn.dataset.force;
     setStatus("Published. Players see it in about a minute.");
   } catch (err) {
     DIRTY = true;

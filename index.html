@@ -36,6 +36,10 @@
   nav a.active { background:var(--terra); color:#fff; }
   nav a .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--teal); margin-left:6px; vertical-align:middle; }
   nav a.active .dot { background:#fff; }
+  nav a.brief { color:var(--ink-soft); font-style:italic; }
+  nav a.active.brief { color:#fff; }
+  .crumb .known { color:var(--teal); }
+  .heard { color:var(--ink-soft); font-style:italic; border-top:1px dashed var(--rule); padding-top:12px; margin-top:22px; }
   nav .foot { margin-top:28px; font-size:14px; color:var(--ink-soft); }
   nav .foot button { background:none; border:0; padding:0; color:var(--teal); font:inherit; cursor:pointer; text-decoration:underline; }
   main { overflow-y:auto; padding:34px 48px 80px; }
@@ -225,14 +229,14 @@ function renderList(filter) {
   for (const p of DATA.pages) {
     if (q && !(p.title + " " + p.general + " " + p.mine).toLowerCase().includes(q)) continue;
     if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}${q ? "" : `<span>${counts[folder]}</span>`}</h3>`; }
-    html += `<a href="#${p.slug}" data-slug="${p.slug}">${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}</a>`;
+    html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}</a>`;
   }
   document.getElementById("list").innerHTML = html;
   markActive();
 }
 function markActive() {
   const cur = location.hash.replace(/^#/, "") || "home";
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.slug === cur));
+  document.querySelectorAll("nav a[data-slug]").forEach(a => a.classList.toggle("active", a.dataset.slug === cur));
 }
 function home() {
   const own = DATA.pages.filter(p => p.own);
@@ -240,6 +244,8 @@ function home() {
   const folders = [...new Set(DATA.pages.map(p => p.folder))];
   let h = `<h1>${esc(DATA.viewer.name)}'s Journal</h1><div class="crumb">${DATA.pages.length} pages · updated ${esc(new Date(DATA.built).toLocaleDateString())}</div>`;
   h += `<p>Everything here is what ${esc(DATA.viewer.name)} knows so far. Some of it the whole crew knows; the teal boxes are just yours.</p>`;
+  const best = DATA.viewer.topics || [];
+  if (best.length) h += `<p><strong>What ${esc(DATA.viewer.name)} knows best:</strong> ${best.map(esc).join(" · ")}. Pages in grey italics are things ${esc(DATA.viewer.name)} has only heard of; someone else in the crew may know more.</p>`;
   h += `<section class="own"><h2>Pages where ${esc(DATA.viewer.name)} knows more</h2>` +
        (own.length ? `<p class="home-list">${own.map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p>` : `<p class="muted">Nothing yet.</p>`) + `</section>`;
   if (sessions.length) h += `<div class="card"><h2>Sessions</h2><p class="home-list">${sessions.slice().reverse().map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p></div>`;
@@ -253,7 +259,8 @@ function route() {
   const p = bySlug[slug];
   if (!p) { el.innerHTML = home(); document.title = DATA.viewer.name + " · " + DATA.site; }
   else {
-    let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}</div>${md(p.general)}`;
+    let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}${p.knownFor ? ` · <span class="known">✦ ${esc(p.knownFor)}</span>` : ""}</div>${md(p.general)}`;
+    if (p.brief && !p.mine) h += `<p class="heard">That's about all ${esc(DATA.viewer.name)} has heard. Someone in the crew might know more.</p>`;
     if (p.mine) h += `<section class="own"><h2>What ${esc(DATA.viewer.name)} knows</h2>${md(p.mine)}</section>`;
     const bl = (backlinks[p.slug] || []).filter(s => s !== p.slug);
     if (bl.length) h += `<div class="backlinks">Mentioned in: ${bl.map(s => `<a class="wl" href="#${s}">${esc(bySlug[s].title)}</a>`).join("")}</div>`;
