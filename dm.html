@@ -95,7 +95,10 @@
   .page .crumb { color:var(--ink-soft); font-size:14px; margin-bottom:16px; }
   .page h3 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; margin:22px 0 6px; color:var(--ink-soft); }
   .page section.own { background:var(--teal-wash); border:1px solid #a9cfc4; border-left:5px solid var(--teal); border-radius:8px; padding:10px 16px 2px; margin:22px 0; }
-  .page section.own > h2 { color:var(--teal); font-size:14px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 6px; }
+  .page section.own > h2 { color:color-mix(in srgb, var(--me, var(--teal)) 72%, #000); font-size:14px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 6px; }
+  .page section.own { background:color-mix(in srgb, var(--me, var(--teal)) 11%, #fbf6ec) !important; border-color:color-mix(in srgb, var(--me, var(--teal)) 35%, #fbf6ec) !important; border-left:5px solid var(--me, var(--teal)) !important; }
+  .page .chip { text-transform:none; letter-spacing:0; font:12px system-ui,sans-serif; border:1px solid currentColor; border-radius:10px; padding:1px 8px; margin-left:6px; vertical-align:2px; }
+  .page .only { font:600 12px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:color-mix(in srgb, var(--me, var(--teal)) 72%, #000); border-top:1px solid color-mix(in srgb, var(--me, var(--teal)) 35%, #fbf6ec); margin:12px 0 4px; padding-top:10px; }
   .page section.own > h2::before { content:"✦ "; }
   .page a.wl { color:var(--teal); text-decoration:none; border-bottom:1px dotted var(--teal); cursor:pointer; }
   .page table { border-collapse:collapse; font-size:14.5px; } .page td, .page th { border:1px solid var(--rule); padding:3px 8px; vertical-align:top; }
@@ -320,15 +323,43 @@ function autoTeaser(general) {
   for (let i = TEASER_MAX; i > 0; i--) if (text[i] === " " && balanced(text.slice(0, i))) return text.slice(0, i) + "\u2026";
   return text.slice(0, TEASER_MAX) + "\u2026";
 }
+/* the automatic teaser is the first lines of the page: don't repeat them in the expert box */
+function dropLead(general, teaser) {
+  const flat = t => t.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1").replace(/\s+/g, " ").trim();
+  const T = flat(teaser).replace(/\u2026$/, "");
+  const lines = general.split("\n"); let i = 0;
+  while (i < lines.length) {
+    const l = lines[i].trim();
+    if (!l) { i++; continue; }
+    if (/^#{1,4}\s/.test(l) || l.startsWith("|") || l.startsWith("![[")) break;
+    const body = flat(l.replace(/^(?:>\s?|[-*]\s+|\d+\.\s+)/, ""));
+    if (body && T.includes(body)) { i++; continue; }
+    /* the teaser stopped part way through this line: drop only the sentences it already used */
+    const lead = (lines[i].match(/^\s*(?:>\s?|[-*]\s+|\d+\.\s+)?/) || [""])[0];
+    const parts = lines[i].slice(lead.length).split(/(?<=[.!?]["'\u201d\u2019)*_]*)\s+/);
+    let k = 0; while (k < parts.length - 1 && T.includes(flat(parts[k]))) k++;
+    if (k) lines[i] = lead + parts.slice(k).join(" ");
+    break;
+  }
+  const rest = lines.slice(i).join("\n").trim();
+  return rest || general;
+}
 function shownFor(layer, n, pid) {
   const general = stripLocked(n.general), t = topicsOf(n);
-  if (t.includes("common")) return { general, brief: false, knownFor: "" };
+  const none = { general, expert: "", expertTopic: "", brief: false };
+  if (t.includes("common")) return none;
   const mine = (layer.player_topics || {})[pid] || [];
   const hit = t.find(x => mine.includes(x));
-  if (hit) return { general, brief: false, knownFor: ((layer.topics || {})[hit] || {}).label || hit };
   const teaser = n.teaser_off ? "" : (stripLocked(n.teaser) || autoTeaser(general));
-  return { general: teaser, brief: !!teaser && teaser !== general, knownFor: "" };
+  if (hit) {
+    if (teaser === general) return none; /* nothing beyond what everyone knows */
+    return { general: teaser, expert: dropLead(general, teaser), expertTopic: ((layer.topics || {})[hit] || {}).label || hit, brief: false };
+  }
+  return { general: teaser, expert: "", expertTopic: "", brief: !!teaser && teaser !== general };
 }
+/* each character's colour, used for everything that is theirs alone */
+const DEFAULT_COLORS = { gulruc: "#b8860b", ulfgar: "#2f6fa5", ember: "#c2410c", kitani: "#3f7d3a", olarius: "#6b4fa0" };
+const colorOf = (layer, pid) => ((layer.players || {})[pid] || {}).color || DEFAULT_COLORS[pid] || "#1b8584";
 const viewerTopics = (layer, pid) => ((layer.player_topics || {})[pid] || []).map(t => ((layer.topics || {})[t] || {}).label || t);
 
 function buildPlayer(layer, pid) {
@@ -337,11 +368,11 @@ function buildPlayer(layer, pid) {
     if (n.hold) return;
     const shown = shownFor(layer, n, pid);
     const general = shown.general, mine = stripLocked((n.players || {})[pid]);
-    if (!general && !mine) return;
+    if (!general && !mine && !shown.expert) return;
     let slug = slugify(n.title);
     while (used.has(slug)) slug += "-2";
     used.add(slug);
-    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, mine, brief: shown.brief, knownFor: shown.knownFor, _i: i });
+    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, expert: shown.expert, expertTopic: shown.expertTopic, mine, brief: shown.brief, _i: i });
   });
   const lookup = new Map();
   notes.forEach((n, i) => {
@@ -361,7 +392,7 @@ function buildPlayer(layer, pid) {
     return alias || target;
   });
   const order = Object.fromEntries(FOLDER_ORDER.map((f, k) => [f, k]));
-  const pages = [...visible.values()].map(p => ({ ...p, general: resolve(p.general), mine: resolve(p.mine), own: !!resolve(p.mine) }));
+  const pages = [...visible.values()].map(p => { const mine = resolve(p.mine), expert = resolve(p.expert); return { ...p, general: resolve(p.general), expert, mine, own: !!(mine || expert) }; });
   pages.sort((a, b) => ((order[a.folder] ?? 99) - (order[b.folder] ?? 99)) || a.folder.localeCompare(b.folder) || a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
   pages.assets = usedAssets;
   return pages;
@@ -377,12 +408,17 @@ function leakCheck(layer, pid, pages) {
     if (r.allowed.includes(pid)) continue;
     const pat = new RegExp("(?<![\\w'])" + reEsc(r.name.trim()) + "(?![\\w'])", "i");
     for (const p of pages) {
-      const text = [p.title, p.slug.replace(/-/g, " "), p.general, p.mine].join(" ");
+      const text = [p.title, p.slug.replace(/-/g, " "), p.general, p.expert, p.mine].join(" ");
       if (pat.test(text)) found.push({ name: r.name, src: r.src, page: p.title, i: p._i });
     }
     for (const a of Object.keys(pages.assets || {})) if (pat.test(a.replace(/[-_]/g, " "))) found.push({ name: r.name, src: r.src, page: "image file " + a, i: SEL });
   }
   return found;
+}
+
+function payloadFor(layer, pid, pages, stamp) {
+  const p = layer.players[pid];
+  return { site: layer.site_title, viewer: { id: pid, name: p.name, color: colorOf(layer, pid), topics: viewerTopics(layer, pid) }, built: stamp, pages: pages.map(({ _i, ...rest }) => rest), assets: pages.assets };
 }
 
 /* ================= crypto (same format as build.py) ================= */
@@ -422,7 +458,7 @@ const DRAFT = "sordane-dm-draft", GHKEY = "sordane-dm-github";
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 const players = () => Object.entries(LAYER.players);
-const pcColor = pid => `var(--c-${pid}, var(--teal))`;
+const pcColor = pid => colorOf(LAYER, pid);
 function setStatus(t) { $("status").textContent = t; }
 function markDirty() {
   DIRTY = true; setStatus("Unsaved changes");
@@ -645,9 +681,15 @@ function renderPreview() {
   if (n.hold) h += `<div class="empty">On hold. Nobody sees this page until you untick Hold.</div>`;
   else if (!page) h += `<div class="empty">Not on ${esc(pl.name)}'s wiki. There's nothing here for them yet.</div>`;
   else {
-    h += `<div class="page"><h1>${esc(page.title)}</h1><div class="crumb">${esc(page.folder)}${page.knownFor ? ` · <span class="known">✦ ${esc(page.knownFor)}</span>` : ""}</div>${md(page.general)}`;
+    h += `<div class="page" style="--me:${colorOf(LAYER, pid)}"><h1>${esc(page.title)}</h1><div class="crumb">${esc(page.folder)}</div>${md(page.general)}`;
     if (page.brief && !page.mine) h += `<p class="heard">That's about all ${esc(pl.name)} has heard. Someone in the crew might know more.</p>`;
-    if (page.mine) h += `<section class="own"><h2>What ${esc(pl.name)} knows</h2>${md(page.mine)}</section>`;
+    if (page.expert || page.mine) {
+      h += `<section class="own"><h2>What ${esc(pl.name)} knows${page.expertTopic ? ` <span class="chip">${esc(page.expertTopic)}</span>` : ""}</h2>`;
+      if (page.expert) h += md(page.expert);
+      if (page.expert && page.mine) h += `<div class="only">Only ${esc(pl.name)}</div>`;
+      if (page.mine) h += md(page.mine);
+      h += `</section>`;
+    }
     h += `</div>`;
   }
   $("preview").innerHTML = h;
@@ -678,10 +720,11 @@ function renderTopics() {
   $("topicrows").innerHTML = `<table class="ptable"><thead><tr><th></th>${cols.map(([, t]) => `<th>${esc(t.label)}</th>`).join("")}<th>Full pages</th><th>Brief</th></tr></thead><tbody>` +
     players().map(([pid, p]) => {
       const pages = buildPlayer(LAYER, pid), brief = pages.filter(x => x.brief).length;
-      return `<tr><td><span class="pd" style="display:inline-block;background:${pcColor(pid)}"></span> <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.player)}</span></td>` +
+      return `<tr><td><input type="color" data-pc="${esc(pid)}" value="${pcColor(pid)}" aria-label="${esc(p.name)}'s colour" style="width:28px;height:22px;padding:0;border:0;vertical-align:middle;background:none"> <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.player)}</span></td>` +
         cols.map(([id, t]) => `<td><input type="checkbox" data-pt="${esc(pid)}" data-tid="${esc(id)}" aria-label="${esc(p.name)} knows ${esc(t.label)}"${(LAYER.player_topics[pid] || []).includes(id) ? " checked" : ""}></td>`).join("") +
         `<td>${pages.length - brief}</td><td>${brief}</td></tr>`;
     }).join("") + "</tbody></table>";
+  $("topicrows").querySelectorAll("[data-pc]").forEach(c => c.onchange = () => { LAYER.players[c.dataset.pc].color = c.value; markDirty(); openNote(SEL); });
   $("topicrows").querySelectorAll("[data-pt]").forEach(c => c.onchange = () => {
     const pid = c.dataset.pt;
     LAYER.player_topics[pid] = cols.map(([id]) => id).filter(id => $("topicrows").querySelector(`[data-pt="${pid}"][data-tid="${id}"]`).checked);
@@ -759,8 +802,7 @@ $("b-save").onclick = async () => {
     const stamp = LAYER.updated;
     const files = [["data/layer.json", JSON.stringify(await sealPw(PW, LAYER))]];
     for (const [pid, p] of players()) {
-      const pages = out[pid].pages.map(({ _i, ...rest }) => rest);
-      files.push([`data/${pid}.json`, JSON.stringify(await sealPlayer(LAYER.keys[pid], { site: LAYER.site_title, viewer: { id: pid, name: p.name, topics: viewerTopics(LAYER, pid) }, built: stamp, pages, assets: out[pid].pages.assets }))]);
+      files.push([`data/${pid}.json`, JSON.stringify(await sealPlayer(LAYER.keys[pid], payloadFor(LAYER, pid, out[pid].pages, stamp)))]);
     }
     let k = 0;
     for (const [path, content] of files) { setStatus(`Publishing ${++k} of ${files.length}…`); await ghPut(path, content, `Update player wiki (${new Date().toLocaleString()})`); }

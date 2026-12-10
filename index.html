@@ -10,11 +10,13 @@
 <style>
   /* VOICE: a ship's journal kept by one crew member
      IDEA: each player opens their own copy of the campaign wiki
-     PICTURE: the page itself, parchment with a teal box for private knowledge
+     PICTURE: the page itself, parchment with a box in the reader's own colour for what only they know
      COLOUR and TYPE: sandstone paper, terracotta titles, the teal sordalite glow as the one accent; Georgia serif
      LAYOUT: sidebar of pages left, reading column right, stacks on phones */
   :root { --paper:#f4ead9; --paper-2:#ece0c9; --paper-3:#fbf6ec; --ink:#3a2a1d; --ink-soft:#6e5a46; --rule:#d6c3a3;
-          --terra:#a5502c; --teal:#1b8584; --teal-wash:#e1efe9; }
+          --terra:#a5502c; --teal:#1b8584; --teal-wash:#e1efe9;
+          /* --me is the reader's own colour, set from their journal when it opens */
+          --me:#1b8584; --me-ink:color-mix(in srgb, var(--me) 72%, #000); --me-wash:color-mix(in srgb, var(--me) 11%, var(--paper-3)); --me-line:color-mix(in srgb, var(--me) 38%, var(--paper-3)); }
   * { box-sizing:border-box; min-width:0; }
   html, body { margin:0; height:100%; }
   body { background:var(--paper); color:var(--ink); font:17px/1.6 Georgia,"Iowan Old Style","Palatino Linotype",serif; }
@@ -34,7 +36,11 @@
   nav a { display:block; padding:3px 8px; border-radius:5px; color:var(--ink); text-decoration:none; font-size:15.5px; }
   nav a:hover { background:var(--paper-2); }
   nav a.active { background:var(--terra); color:#fff; }
-  nav a .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--teal); margin-left:6px; vertical-align:middle; }
+  nav a .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--me); margin-left:6px; vertical-align:middle; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
+  .chips button { font:13px system-ui,-apple-system,"Segoe UI",sans-serif; border:1px solid var(--rule); background:var(--paper-3); color:var(--ink); border-radius:14px; padding:4px 10px; cursor:pointer; min-height:30px; }
+  .chips button.on { background:var(--me); border-color:var(--me); color:#fff; }
+  .chips button small { opacity:.75; }
   nav a.active .dot { background:#fff; }
   nav a.brief { color:var(--ink-soft); font-style:italic; }
   nav a.active.brief { color:#fff; }
@@ -48,9 +54,12 @@
   .crumb { color:var(--ink-soft); font-size:14px; margin-bottom:22px; }
   article h3 { font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:26px 0 8px; color:var(--ink-soft); }
   article h4 { font-size:16px; margin:20px 0 6px; }
-  section.own { background:var(--teal-wash); border:1px solid #a9cfc4; border-left:5px solid var(--teal); border-radius:8px; padding:12px 18px 4px; margin:26px 0; }
-  section.own > h2 { color:var(--teal); font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 8px; }
+  section.own { background:var(--me-wash); border:1px solid var(--me-line); border-left:5px solid var(--me); border-radius:8px; padding:12px 18px 4px; margin:26px 0; }
+  section.own > h2 { color:var(--me-ink); font-size:15px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 8px; }
   section.own > h2::before { content:"✦ "; }
+  section.own .chip { text-transform:none; letter-spacing:0; font:12px system-ui,-apple-system,sans-serif; border:1px solid currentColor; border-radius:10px; padding:1px 8px; margin-left:6px; vertical-align:2px; white-space:nowrap; }
+  section.own .only { font:600 12px system-ui,-apple-system,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:var(--me-ink); border-top:1px solid var(--me-line); margin:14px 0 4px; padding-top:10px; }
+  section.own h4 { color:var(--me-ink); margin:10px 0 4px; font-size:14px; }
   a.wl { text-decoration:none; border-bottom:1px dotted var(--teal); }
   a.wl:hover { border-bottom-style:solid; }
   ul, ol { padding-left:22px; } li { margin:4px 0; }
@@ -72,12 +81,20 @@
   .demo { border:1px dashed var(--terra); border-radius:8px; padding:10px 16px; margin-top:24px; }
   .demo p { margin:6px 0; font-size:14px; color:var(--ink-soft); }
   @media (max-width:760px) {
-    #app { grid-template-columns:1fr; }
+    body { font-size:17px; }
+    #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+    header { padding:10px 14px; position:sticky; top:0; z-index:20; }
+    header .who { font-size:18px; } header .who small { display:none; }
     #menu { display:block; }
-    nav { display:none; border-right:0; border-bottom:1px solid var(--rule); max-height:60vh; }
+    nav { display:none; position:fixed; left:0; right:0; bottom:0; top:var(--head,64px); z-index:15; background:var(--paper); border-right:0; padding:14px 16px 60px; -webkit-overflow-scrolling:touch; }
     body.menu-open nav { display:block; }
-    main { padding:22px 20px 60px; }
-    article h1 { font-size:28px; }
+    body.menu-open main { visibility:hidden; }
+    nav a { padding:9px 10px; font-size:16.5px; }
+    .chips button { min-height:36px; padding:6px 12px; }
+    main { padding:20px 16px 60px; }
+    article h1 { font-size:27px; }
+    section.own { padding:10px 14px 2px; margin:20px -4px; }
+    table { font-size:14.5px; }
   }
   figure.pic { margin:18px 0; }
   figure.pic img { max-width:100%; height:auto; border-radius:6px; border:1px solid var(--rule); cursor:zoom-in; display:block; }
@@ -106,6 +123,7 @@
   </header>
   <nav>
     <input id="q" type="search" placeholder="Search…" autocomplete="off" aria-label="Search pages">
+    <div class="chips" id="chips" role="group" aria-label="Filter pages"></div>
     <div id="list"></div>
     <div class="foot">Not you? <button type="button" id="logout">Forget this device</button></div>
   </nav>
@@ -221,16 +239,34 @@ function showGate(msg) {
 /* ---------- the wiki ---------- */
 let DATA = null, bySlug = {}, backlinks = {};
 
+let FILTER = "all";
+const FKEY = "sordane-wiki-filter";
+function passes(p) {
+  if (FILTER === "all") return true;
+  if (FILTER === "more") return p.own;
+  if (FILTER === "only") return !!p.mine;
+  if (FILTER.startsWith("t:")) return p.expertTopic === FILTER.slice(2);
+  return true;
+}
+function renderChips() {
+  const name = DATA.viewer.name, topics = [...new Set(DATA.pages.map(p => p.expertTopic).filter(Boolean))];
+  const n = f => DATA.pages.filter(p => { const keep = FILTER; FILTER = f; const r = passes(p); FILTER = keep; return r; }).length;
+  const opts = [["all", "All"], ["more", `${name} knows more`], ...topics.map(t => ["t:" + t, t]), ["only", `Only ${name}`]];
+  if (!opts.some(([k]) => k === FILTER)) FILTER = "all";
+  document.getElementById("chips").innerHTML = opts.map(([k, label]) => `<button type="button" data-f="${esc(k)}" class="${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}">${esc(label)}${k === "all" ? "" : ` <small>${n(k)}</small>`}</button>`).join("");
+}
 function renderList(filter) {
-  const q = (filter || "").trim().toLowerCase();
-  let html = '<a href="#home" data-slug="home">Home</a>', folder = null;
+  const q = (filter ?? document.getElementById("q").value).trim().toLowerCase();
+  let html = '<a href="#home" data-slug="home">Home</a>', folder = null, shown = 0;
   const counts = {};
-  DATA.pages.forEach(p => counts[p.folder] = (counts[p.folder] || 0) + 1);
-  for (const p of DATA.pages) {
-    if (q && !(p.title + " " + p.general + " " + p.mine).toLowerCase().includes(q)) continue;
-    if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}${q ? "" : `<span>${counts[folder]}</span>`}</h3>`; }
+  const pages = DATA.pages.filter(p => passes(p) && (!q || (p.title + " " + p.general + " " + (p.expert || "") + " " + p.mine).toLowerCase().includes(q)));
+  pages.forEach(p => counts[p.folder] = (counts[p.folder] || 0) + 1);
+  for (const p of pages) {
+    if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}<span>${counts[folder]}</span></h3>`; }
     html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}</a>`;
+    shown++;
   }
+  if (!shown) html += '<p class="muted" style="margin:14px 8px">No pages match.</p>';
   document.getElementById("list").innerHTML = html;
   markActive();
 }
@@ -239,16 +275,22 @@ function markActive() {
   document.querySelectorAll("nav a[data-slug]").forEach(a => a.classList.toggle("active", a.dataset.slug === cur));
 }
 function home() {
+  const name = esc(DATA.viewer.name);
   const own = DATA.pages.filter(p => p.own);
   const sessions = DATA.pages.filter(p => p.folder === "Sessions");
   const folders = [...new Set(DATA.pages.map(p => p.folder))];
-  let h = `<h1>${esc(DATA.viewer.name)}'s Journal</h1><div class="crumb">${DATA.pages.length} pages · updated ${esc(new Date(DATA.built).toLocaleDateString())}</div>`;
-  h += `<p>Everything here is what ${esc(DATA.viewer.name)} knows so far. Some of it the whole crew knows; the teal boxes are just yours.</p>`;
-  const best = DATA.viewer.topics || [];
-  if (best.length) h += `<p><strong>What ${esc(DATA.viewer.name)} knows best:</strong> ${best.map(esc).join(" · ")}. Pages in grey italics are things ${esc(DATA.viewer.name)} has only heard of; someone else in the crew may know more.</p>`;
-  h += `<section class="own"><h2>Pages where ${esc(DATA.viewer.name)} knows more</h2>` +
-       (own.length ? `<p class="home-list">${own.map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p>` : `<p class="muted">Nothing yet.</p>`) + `</section>`;
-  if (sessions.length) h += `<div class="card"><h2>Sessions</h2><p class="home-list">${sessions.slice().reverse().map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p></div>`;
+  const links = list => `<p class="home-list">${list.map(p => `<a class="wl" href="#${p.slug}">${esc(p.title)}</a>`).join("")}</p>`;
+  let h = `<h1>${name}'s Journal</h1><div class="crumb">${DATA.pages.length} pages · updated ${esc(new Date(DATA.built).toLocaleDateString())}</div>`;
+  h += `<p>Everything here is what ${name} knows so far. Some of it the whole crew knows. Anything in a coloured box like the one below is ${name}'s alone, or shared with only a few of the crew.</p>`;
+  h += `<p class="muted">Pages in grey italics are things ${name} has only heard of; someone else in the crew may know more.</p>`;
+  h += `<section class="own"><h2>Where ${name} knows more</h2>`;
+  if (!own.length) h += `<p class="muted">Nothing yet.</p>`;
+  const topics = [...new Set(own.map(p => p.expertTopic).filter(Boolean))];
+  for (const t of topics) { const l = own.filter(p => p.expertTopic === t); h += `<h4>${esc(t)} (${l.length})</h4>${links(l)}`; }
+  const only = own.filter(p => p.mine);
+  if (only.length) h += `<h4>Only ${name} (${only.length})</h4>${links(only)}`;
+  h += `</section>`;
+  if (sessions.length) h += `<div class="card"><h2>Sessions</h2>${links(sessions.slice().reverse())}</div>`;
   h += `<div class="card"><h2>Sections</h2><p class="home-list">${folders.map(f => { const first = DATA.pages.find(p => p.folder === f); return `<a class="wl" href="#${first.slug}">${esc(f)}</a>`; }).join("")}</p></div>`;
   return h;
 }
@@ -259,9 +301,16 @@ function route() {
   const p = bySlug[slug];
   if (!p) { el.innerHTML = home(); document.title = DATA.viewer.name + " · " + DATA.site; }
   else {
-    let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}${p.knownFor ? ` · <span class="known">✦ ${esc(p.knownFor)}</span>` : ""}</div>${md(p.general)}`;
-    if (p.brief && !p.mine) h += `<p class="heard">That's about all ${esc(DATA.viewer.name)} has heard. Someone in the crew might know more.</p>`;
-    if (p.mine) h += `<section class="own"><h2>What ${esc(DATA.viewer.name)} knows</h2>${md(p.mine)}</section>`;
+    const name = esc(DATA.viewer.name);
+    let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}</div>${md(p.general)}`;
+    if (p.brief && !p.mine) h += `<p class="heard">That's about all ${name} has heard. Someone in the crew might know more.</p>`;
+    if (p.expert || p.mine) {
+      h += `<section class="own"><h2>What ${name} knows${p.expertTopic ? ` <span class="chip">${esc(p.expertTopic)}</span>` : ""}</h2>`;
+      if (p.expert) h += md(p.expert);
+      if (p.expert && p.mine) h += `<div class="only">Only ${name}</div>`;
+      if (p.mine) h += md(p.mine);
+      h += `</section>`;
+    }
     const bl = (backlinks[p.slug] || []).filter(s => s !== p.slug);
     if (bl.length) h += `<div class="backlinks">Mentioned in: ${bl.map(s => `<a class="wl" href="#${s}">${esc(bySlug[s].title)}</a>`).join("")}</div>`;
     el.innerHTML = h;
@@ -289,7 +338,7 @@ async function start() {
   bySlug = Object.fromEntries(DATA.pages.map(p => [p.slug, p]));
   backlinks = {};
   for (const p of DATA.pages) {
-    for (const m of (p.general + "\n" + p.mine).matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
+    for (const m of (p.general + "\n" + (p.expert || "") + "\n" + p.mine).matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
       (backlinks[m[1]] = backlinks[m[1]] || []);
       if (!backlinks[m[1]].includes(p.slug)) backlinks[m[1]].push(p.slug);
     }
@@ -298,11 +347,23 @@ async function start() {
   document.getElementById("app").hidden = false;
   document.getElementById("site").textContent = DATA.site;
   document.getElementById("who").innerHTML = `${esc(DATA.viewer.name)} <small>· what ${esc(DATA.viewer.name)} knows</small>`;
+  document.documentElement.style.setProperty("--me", DATA.viewer.color || "#1b8584");
+  try { FILTER = localStorage.getItem(FKEY) || "all"; } catch (e) { FILTER = "all"; }
+  renderChips();
   renderList();
   route();
+  setHead();
 }
+function setHead() { const hd = document.querySelector("header"); if (hd) document.documentElement.style.setProperty("--head", hd.offsetHeight + "px"); }
+window.addEventListener("resize", setHead);
 
 document.getElementById("q").addEventListener("input", e => renderList(e.target.value));
+document.getElementById("chips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  FILTER = b.dataset.f;
+  try { localStorage.setItem(FKEY, FILTER); } catch (x) {}
+  renderChips(); renderList();
+});
 document.getElementById("menu").addEventListener("click", () => document.body.classList.toggle("menu-open"));
 document.getElementById("logout").addEventListener("click", () => {
   try { localStorage.removeItem(STORE); } catch (e) {}
