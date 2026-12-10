@@ -249,10 +249,12 @@ function showGate(msg) {
 let DATA = null, bySlug = {}, backlinks = {};
 
 /* ---------- "New" badges and highlights: remember what this device has already read ----------
-   SEEN[slug] = { h: hash of the whole page, b: hashes of each paragraph / list line / table row }.
-   A page is New while its hash differs. When opened, the lines that weren't there before are highlighted;
-   the page only counts as read once the player leaves it (or closes the tab). */
+   SEEN[slug] = { h: hash of the whole page, t: the text of each paragraph / list line / table row / heading }.
+   Only genuinely new lines count: a line that closely matches one the player already read (a typo fix or a
+   light rework) is treated as old. A page whose only changes are small edits is quietly marked read.
+   Highlights clear once the player leaves the page (or closes the tab). */
 let SEEN = {}, OPEN = null;
+const FRESH = new Map();
 const seenKey = () => "sordane-wiki-seen:" + DATA.viewer.id;
 function hstr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 const hashOf = p => hstr(p.title + "\u0001" + p.general + "\u0001" + (p.expert || "") + "\u0001" + (p.mine || ""));
@@ -261,14 +263,37 @@ function blockText(el) {
   const c = el.cloneNode(true); c.querySelectorAll("ul, ol").forEach(x => x.remove());
   return c.textContent.replace(/\s+/g, " ").trim();
 }
-function blockHashes(p) {
+function textsOf(p) {
   const d = document.createElement("div");
   d.innerHTML = md(p.general) + md(p.expert || "") + md(p.mine || "");
-  return [...new Set([...d.querySelectorAll(BLOCKS)].map(blockText).filter(Boolean).map(hstr))];
+  return [...new Set([...d.querySelectorAll(BLOCKS)].map(blockText).filter(Boolean))];
 }
-const isNew = p => !SEEN[p.slug] || (SEEN[p.slug].h || SEEN[p.slug]) !== hashOf(p);
+const words = t => new Set(t.toLowerCase().match(/[\p{L}\p{N}']+/gu) || []);
+function similar(a, b) { /* share of words in common (Dice); 0.6 and up counts as the same line, lightly edited */
+  const A = words(a), B = words(b); if (!A.size || !B.size) return a === b;
+  let n = 0; for (const w of A) if (B.has(w)) n++;
+  return 2 * n / (A.size + B.size) >= 0.6;
+}
+function freshTexts(p) { /* the lines on this page that are genuinely new for this player */
+  const old = SEEN[p.slug], key = p.slug + ":" + hashOf(p);
+  if (FRESH.has(key)) return FRESH.get(key);
+  let out = [];
+  if (old && (old.h || old) !== hashOf(p)) {
+    const prev = old.t || [], prevHash = new Set(old.b || []);
+    out = textsOf(p).filter(t => !prev.includes(t) && !prevHash.has(hstr(t)) && !prev.some(o => similar(t, o)));
+    if (!prev.length && !prevHash.size) out = [];
+  }
+  FRESH.set(key, out); return out;
+}
 function saveSeen() { try { localStorage.setItem(seenKey(), JSON.stringify(SEEN)); } catch (e) {} }
-const record = p => { SEEN[p.slug] = { h: hashOf(p), b: blockHashes(p) }; };
+const record = p => { SEEN[p.slug] = { h: hashOf(p), t: textsOf(p) }; };
+function isNew(p) {
+  const old = SEEN[p.slug];
+  if (!old) return true;                         /* a page they've never had */
+  if ((old.h || old) === hashOf(p)) return false;
+  if (freshTexts(p).length) return true;
+  record(p); saveSeen(); return false;           /* only small edits: quietly catch up */
+}
 function loadSeen() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch (e) {}
@@ -276,19 +301,17 @@ function loadSeen() {
   else SEEN = s;
 }
 function highlight(p, root) {
-  const old = SEEN[p.slug];
-  if (!isNew(p) || !old || !old.b) return; /* brand-new pages get the badge, not a sea of highlight */
-  const had = new Set(old.b);
+  if (!SEEN[p.slug] || !isNew(p)) return;
+  const fresh = new Set(freshTexts(p));
   root.querySelectorAll(BLOCKS).forEach(el => {
     if (el.closest(".backlinks, .crumb, .freshnote") || el.matches("h1, section.own > h2")) return;
-    const t = blockText(el);
-    if (t && !had.has(hstr(t))) el.classList.add("fresh");
+    if (fresh.has(blockText(el))) el.classList.add("fresh");
   });
 }
 function closeOpen() {
   if (!OPEN) return;
   const p = OPEN; OPEN = null;
-  if (!isNew(p)) return;
+  if (SEEN[p.slug] && (SEEN[p.slug].h || SEEN[p.slug]) === hashOf(p)) return;
   record(p); saveSeen();
   document.querySelectorAll(`nav a[data-slug="${p.slug}"] .new`).forEach(b => b.remove());
   renderChips();
@@ -379,7 +402,7 @@ function route() {
     document.title = p.title + " · " + DATA.viewer.name;
     highlight(p, el);
     if (el.querySelector(".fresh")) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">Highlighted: new since you last read this page</div>');
-    else if (isNew(p) && !(SEEN[p.slug] && SEEN[p.slug].b)) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">New page</div>');
+    else if (!SEEN[p.slug]) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">New page</div>');
     OPEN = p;
   }
   document.querySelector("main").scrollTop = 0;
