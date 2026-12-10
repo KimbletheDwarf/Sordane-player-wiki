@@ -41,6 +41,15 @@
   .chips button { font:13px system-ui,-apple-system,"Segoe UI",sans-serif; border:1px solid var(--rule); background:var(--paper-3); color:var(--ink); border-radius:14px; padding:4px 10px; cursor:pointer; min-height:30px; }
   .chips button.on { background:var(--me); border-color:var(--me); color:#fff; }
   .chips button small { opacity:.75; }
+  .new { display:inline-block; font:700 10.5px system-ui,-apple-system,sans-serif; letter-spacing:.04em; text-transform:uppercase; background:var(--terra); color:#fff; border-radius:8px; padding:1px 6px; margin-left:6px; vertical-align:2px; }
+  nav a.active .new { background:#fff; color:var(--terra); }
+  .card.fresh { border-color:var(--terra); }
+  .card.fresh h2 { color:var(--terra); }
+  .fresh { background:linear-gradient(transparent 0, #fbe7a1 0); box-shadow:-6px 0 0 #fbe7a1, 6px 0 0 #fbe7a1; border-radius:3px; }
+  li.fresh, tr.fresh { box-shadow:none; }
+  tr.fresh td { background:#fbe7a1; }
+  .freshnote { font:13px system-ui,-apple-system,sans-serif; background:#fbe7a1; border-radius:6px; padding:4px 10px; display:inline-block; margin:0 0 14px; color:var(--ink); }
+  .linkbtn { background:none; border:0; padding:0; color:var(--teal); font:inherit; font-size:14px; cursor:pointer; text-decoration:underline; }
   nav a.active .dot { background:#fff; }
   nav a.brief { color:var(--ink-soft); font-style:italic; }
   nav a.active.brief { color:#fff; }
@@ -239,19 +248,69 @@ function showGate(msg) {
 /* ---------- the wiki ---------- */
 let DATA = null, bySlug = {}, backlinks = {};
 
+/* ---------- "New" badges and highlights: remember what this device has already read ----------
+   SEEN[slug] = { h: hash of the whole page, b: hashes of each paragraph / list line / table row }.
+   A page is New while its hash differs. When opened, the lines that weren't there before are highlighted;
+   the page only counts as read once the player leaves it (or closes the tab). */
+let SEEN = {}, OPEN = null;
+const seenKey = () => "sordane-wiki-seen:" + DATA.viewer.id;
+function hstr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+const hashOf = p => hstr(p.title + "\u0001" + p.general + "\u0001" + (p.expert || "") + "\u0001" + (p.mine || ""));
+const BLOCKS = "p, li, h2, h3, h4, tr, figcaption";
+function blockText(el) {
+  const c = el.cloneNode(true); c.querySelectorAll("ul, ol").forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, " ").trim();
+}
+function blockHashes(p) {
+  const d = document.createElement("div");
+  d.innerHTML = md(p.general) + md(p.expert || "") + md(p.mine || "");
+  return [...new Set([...d.querySelectorAll(BLOCKS)].map(blockText).filter(Boolean).map(hstr))];
+}
+const isNew = p => !SEEN[p.slug] || (SEEN[p.slug].h || SEEN[p.slug]) !== hashOf(p);
+function saveSeen() { try { localStorage.setItem(seenKey(), JSON.stringify(SEEN)); } catch (e) {} }
+const record = p => { SEEN[p.slug] = { h: hashOf(p), b: blockHashes(p) }; };
+function loadSeen() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch (e) {}
+  if (!s) { SEEN = {}; DATA.pages.forEach(record); saveSeen(); } /* first visit on this device: nothing is new yet */
+  else SEEN = s;
+}
+function highlight(p, root) {
+  const old = SEEN[p.slug];
+  if (!isNew(p) || !old || !old.b) return; /* brand-new pages get the badge, not a sea of highlight */
+  const had = new Set(old.b);
+  root.querySelectorAll(BLOCKS).forEach(el => {
+    if (el.closest(".backlinks, .crumb, .freshnote") || el.matches("h1, section.own > h2")) return;
+    const t = blockText(el);
+    if (t && !had.has(hstr(t))) el.classList.add("fresh");
+  });
+}
+function closeOpen() {
+  if (!OPEN) return;
+  const p = OPEN; OPEN = null;
+  if (!isNew(p)) return;
+  record(p); saveSeen();
+  document.querySelectorAll(`nav a[data-slug="${p.slug}"] .new`).forEach(b => b.remove());
+  renderChips();
+}
+window.addEventListener("pagehide", closeOpen);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && OPEN) { const p = OPEN; closeOpen(); OPEN = p; } });
+
 let FILTER = "all";
 const FKEY = "sordane-wiki-filter";
 function passes(p) {
   if (FILTER === "all") return true;
   if (FILTER === "more") return p.own;
   if (FILTER === "only") return !!p.mine;
+  if (FILTER === "new") return isNew(p);
   if (FILTER.startsWith("t:")) return p.expertTopic === FILTER.slice(2);
   return true;
 }
 function renderChips() {
   const name = DATA.viewer.name, topics = [...new Set(DATA.pages.map(p => p.expertTopic).filter(Boolean))];
   const n = f => DATA.pages.filter(p => { const keep = FILTER; FILTER = f; const r = passes(p); FILTER = keep; return r; }).length;
-  const opts = [["all", "All"], ["more", `${name} knows more`], ...topics.map(t => ["t:" + t, t]), ["only", `Only ${name}`]];
+  const fresh = DATA.pages.filter(isNew).length;
+  const opts = [["all", "All"], ...(fresh || FILTER === "new" ? [["new", "New"]] : []), ["more", `${name} knows more`], ...topics.map(t => ["t:" + t, t]), ["only", `Only ${name}`]];
   if (!opts.some(([k]) => k === FILTER)) FILTER = "all";
   document.getElementById("chips").innerHTML = opts.map(([k, label]) => `<button type="button" data-f="${esc(k)}" class="${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}">${esc(label)}${k === "all" ? "" : ` <small>${n(k)}</small>`}</button>`).join("");
 }
@@ -263,7 +322,7 @@ function renderList(filter) {
   pages.forEach(p => counts[p.folder] = (counts[p.folder] || 0) + 1);
   for (const p of pages) {
     if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}<span>${counts[folder]}</span></h3>`; }
-    html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}</a>`;
+    html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}${isNew(p) ? '<span class="new" title="New or changed since you last opened it">New</span>' : ""}</a>`;
     shown++;
   }
   if (!shown) html += '<p class="muted" style="margin:14px 8px">No pages match.</p>';
@@ -283,6 +342,8 @@ function home() {
   let h = `<h1>${name}'s Journal</h1><div class="crumb">${DATA.pages.length} pages · updated ${esc(new Date(DATA.built).toLocaleDateString())}</div>`;
   h += `<p>Everything here is what ${name} knows so far. Some of it the whole crew knows. Anything in a coloured box like the one below is ${name}'s alone, or shared with only a few of the crew.</p>`;
   h += `<p class="muted">Pages in grey italics are things ${name} has only heard of; someone else in the crew may know more.</p>`;
+  const fresh = DATA.pages.filter(isNew);
+  if (fresh.length) h += `<div class="card fresh"><h2>New since you last looked (${fresh.length})</h2>${links(fresh)}<p><button type="button" class="linkbtn" id="readall">Mark all as read</button></p></div>`;
   h += `<section class="own"><h2>Where ${name} knows more</h2>`;
   if (!own.length) h += `<p class="muted">Nothing yet.</p>`;
   const topics = [...new Set(own.map(p => p.expertTopic).filter(Boolean))];
@@ -297,6 +358,7 @@ function home() {
 function route() {
   if (!DATA) return;
   const slug = location.hash.replace(/^#/, "");
+  if (OPEN && OPEN.slug !== slug) closeOpen();
   const el = document.getElementById("page");
   const p = bySlug[slug];
   if (!p) { el.innerHTML = home(); document.title = DATA.viewer.name + " · " + DATA.site; }
@@ -315,6 +377,10 @@ function route() {
     if (bl.length) h += `<div class="backlinks">Mentioned in: ${bl.map(s => `<a class="wl" href="#${s}">${esc(bySlug[s].title)}</a>`).join("")}</div>`;
     el.innerHTML = h;
     document.title = p.title + " · " + DATA.viewer.name;
+    highlight(p, el);
+    if (el.querySelector(".fresh")) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">Highlighted: new since you last read this page</div>');
+    else if (isNew(p) && !(SEEN[p.slug] && SEEN[p.slug].b)) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">New page</div>');
+    OPEN = p;
   }
   document.querySelector("main").scrollTop = 0;
   document.body.classList.remove("menu-open");
@@ -349,6 +415,7 @@ async function start() {
   document.getElementById("who").innerHTML = `${esc(DATA.viewer.name)} <small>· what ${esc(DATA.viewer.name)} knows</small>`;
   document.documentElement.style.setProperty("--me", DATA.viewer.color || "#1b8584");
   try { FILTER = localStorage.getItem(FKEY) || "all"; } catch (e) { FILTER = "all"; }
+  loadSeen();
   renderChips();
   renderList();
   route();
@@ -372,6 +439,7 @@ document.getElementById("logout").addEventListener("click", () => {
   showGate("Signed out on this device. Open your link again to come back.");
 });
 document.addEventListener("click", e => {
+  if (e.target.id === "readall") { DATA.pages.forEach(record); saveSeen(); renderChips(); renderList(); route(); return; }
   const img = e.target.closest("img[data-zoom]");
   if (img) { const z = document.getElementById("zoom"); document.getElementById("zoomimg").src = img.src; z.classList.remove("full"); z.hidden = false; return; }
   if (e.target.id === "zoomimg") { document.getElementById("zoom").classList.toggle("full"); return; }
