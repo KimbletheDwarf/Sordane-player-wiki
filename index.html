@@ -364,7 +364,7 @@ function renderChips() {
 }
 const GROUPS = [["Our story", ["Party", "Sessions", "Handouts", "Maps"]], ["People", ["NPCs", "Factions"]],
   ["Places", ["Kingdoms & Places", "Ezdin Districts", "Ezdin Locations", "Ship Row", "World Capitals", "Continents"]],
-  ["The world", ["World", "Races", "Deities", "Creatures", "Herbs & Plants", "Airships", "Items & Economy"]], ["Rules", ["Rules", "Salvage & Crafting", "Spellcraft"]]];
+  ["The world", ["World", "Races", "Deities", "Creatures", "Herbs & Plants", "Airships", "Items & Economy"]], ["Rules", ["Rules", "Herbcraft", "Salvage & Crafting", "Spellcraft"]]];
 let OPENF = null;
 const openKey = () => "sordane-wiki-open:" + DATA.viewer.id;
 function loadOpen() { try { OPENF = new Set(JSON.parse(localStorage.getItem(openKey()) || '["Party"]')); } catch (e) { OPENF = new Set(["Party"]); } }

@@ -313,7 +313,7 @@ function md(src) {
 
 /* ================= build: mirrors build.py exactly ================= */
 const LOCKCH = "🔒";
-const FOLDER_ORDER = ["Party","Sessions","Handouts","Maps","NPCs","Factions","Kingdoms & Places","Ezdin Districts","Ezdin Locations","Ship Row","World Capitals","Continents","World","Races","Deities","Creatures","Herbs & Plants","Airships","Items & Economy","Rules","Salvage & Crafting","Spellcraft"];
+const FOLDER_ORDER = ["Party","Sessions","Handouts","Maps","NPCs","Factions","Kingdoms & Places","Ezdin Districts","Ezdin Locations","Ship Row","World Capitals","Continents","World","Races","Deities","Creatures","Herbs & Plants","Airships","Items & Economy","Rules","Herbcraft","Salvage & Crafting","Spellcraft"];
 /* [held] ... [/held] = prepped but not revealed yet. Stripped from every player page until the DM reveals it. */
 const HELD_RE = /\[held\]([\s\S]*?)\[\/held\]/g;
 const stripHeld = t => String(t || "").replace(HELD_RE, "").split("\n").filter(l => !/^\s*(?:[-*>]|\d+\.)\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n");
