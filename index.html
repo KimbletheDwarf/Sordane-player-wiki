@@ -31,6 +31,20 @@
   nav { border-right:1px solid var(--rule); overflow-y:auto; padding:16px 14px 40px; }
   nav input { width:100%; padding:9px 10px; font:inherit; font-size:16px; border:1px solid var(--rule); border-radius:6px; background:var(--paper-3); color:var(--ink); }
   nav input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .navtop { position:sticky; top:-16px; z-index:2; background:var(--paper); margin:-16px -14px 6px; padding:16px 14px 8px; border-bottom:1px solid var(--rule); }
+  .navhome { display:block; margin:6px 0 2px; font-weight:600; }
+  .grp { font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif; text-transform:uppercase; letter-spacing:.12em; color:var(--terra); margin:18px 8px 4px; }
+  details.fold { margin:1px 0; }
+  details.fold > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; font:600 14.5px system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); user-select:none; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary::before { content:""; width:7px; height:7px; border-right:2px solid var(--ink-soft); border-bottom:2px solid var(--ink-soft); transform:rotate(-45deg); transition:transform .15s; margin:0 2px 0 1px; flex:0 0 auto; }
+  details.fold[open] > summary::before { transform:rotate(45deg); }
+  details.fold > summary:hover { background:var(--paper-2); }
+  details.fold > summary .fn { flex:1; }
+  details.fold > summary .cnt { font-weight:normal; font-size:12.5px; color:var(--ink-soft); min-width:1.6em; text-align:right; }
+  details.fold > summary .new { margin-left:0; }
+  details.fold > summary .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--me); }
+  details.fold > div { padding:2px 0 6px 14px; border-left:1px solid var(--rule); margin-left:12px; }
   nav h3 { font-size:12px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); margin:18px 6px 4px; font-weight:normal; }
   nav h3 span { float:right; }
   nav a { display:block; padding:3px 8px; border-radius:5px; color:var(--ink); text-decoration:none; font-size:15.5px; }
@@ -101,7 +115,12 @@
     body.menu-open nav { display:block; }
     body.menu-open main { visibility:hidden; }
     nav a { padding:9px 10px; font-size:16.5px; }
-    .chips button { min-height:36px; padding:6px 12px; }
+    .navtop { top:-14px; margin:-14px -16px 6px; padding:14px 16px 10px; }
+    .chips { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+    .chips::-webkit-scrollbar { display:none; }
+    .chips button { min-height:36px; padding:6px 12px; flex:0 0 auto; }
+    details.fold > summary { min-height:44px; font-size:16px; padding:8px 10px; }
+    .grp { font-size:12px; margin-top:22px; }
     main { padding:20px 16px 60px; }
     article h1 { font-size:27px; }
     section.own { padding:10px 14px 2px; margin:20px -4px; }
@@ -133,8 +152,10 @@
     <button id="menu" type="button">Pages</button>
   </header>
   <nav>
-    <input id="q" type="search" placeholder="Search…" autocomplete="off" aria-label="Search pages">
-    <div class="chips" id="chips" role="group" aria-label="Filter pages"></div>
+    <div class="navtop">
+      <input id="q" type="search" placeholder="Search…" autocomplete="off" aria-label="Search pages">
+      <div class="chips" id="chips" role="group" aria-label="Filter pages"></div>
+    </div>
     <div id="list"></div>
     <div class="foot">Not you? <button type="button" id="logout">Forget this device</button></div>
   </nav>
@@ -316,6 +337,8 @@ function closeOpen() {
   if (SEEN[p.slug] && (SEEN[p.slug].h || SEEN[p.slug]) === hashOf(p)) return;
   record(p); saveSeen();
   document.querySelectorAll(`nav a[data-slug="${p.slug}"] .new`).forEach(b => b.remove());
+  const d = document.querySelector(`nav a[data-slug="${p.slug}"]`)?.closest("details.fold");
+  if (d) { const n = d.querySelectorAll("div a .new").length, b = d.querySelector("summary .new"); if (b) { if (n) b.textContent = n + " new"; else b.remove(); } }
   renderChips();
 }
 window.addEventListener("pagehide", closeOpen);
@@ -339,24 +362,51 @@ function renderChips() {
   if (!opts.some(([k]) => k === FILTER)) FILTER = "all";
   document.getElementById("chips").innerHTML = opts.map(([k, label]) => `<button type="button" data-f="${esc(k)}" class="${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}">${esc(label)}${k === "all" ? "" : ` <small>${n(k)}</small>`}</button>`).join("");
 }
+const GROUPS = [["Our story", ["Party", "Sessions", "Handouts", "Maps"]], ["People", ["NPCs", "Factions"]],
+  ["Places", ["Kingdoms & Places", "Ezdin Districts", "Ezdin Locations", "Ship Row", "World Capitals", "Continents"]],
+  ["The world", ["World", "Races", "Deities", "Creatures", "Herbs & Plants", "Airships", "Items & Economy"]], ["Rules", ["Rules"]]];
+let OPENF = null;
+const openKey = () => "sordane-wiki-open:" + DATA.viewer.id;
+function loadOpen() { try { OPENF = new Set(JSON.parse(localStorage.getItem(openKey()) || '["Party"]')); } catch (e) { OPENF = new Set(["Party"]); } }
+function saveOpen() { try { localStorage.setItem(openKey(), JSON.stringify([...OPENF])); } catch (e) {} }
 function renderList(filter) {
+  if (!OPENF) loadOpen();
   const q = (filter ?? document.getElementById("q").value).trim().toLowerCase();
-  let html = '<a href="#home" data-slug="home">Home</a>', folder = null, shown = 0;
-  const counts = {};
+  const cur = location.hash.replace(/^#/, "");
   const pages = DATA.pages.filter(p => passes(p) && (!q || (p.title + " " + p.general + " " + (p.expert || "") + " " + p.mine).toLowerCase().includes(q)));
-  pages.forEach(p => counts[p.folder] = (counts[p.folder] || 0) + 1);
-  for (const p of pages) {
-    if (p.folder !== folder) { folder = p.folder; html += `<h3>${esc(folder)}<span>${counts[folder]}</span></h3>`; }
-    html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}${isNew(p) ? '<span class="new" title="New or changed since you last opened it">New</span>' : ""}</a>`;
-    shown++;
+  const byF = new Map(); pages.forEach(p => { if (!byF.has(p.folder)) byF.set(p.folder, []); byF.get(p.folder).push(p); });
+  const known = new Set(GROUPS.flatMap(g => g[1]));
+  const groups = GROUPS.map(([g, fs]) => [g, fs.slice()]);
+  for (const f of byF.keys()) if (!known.has(f)) groups[3][1].push(f);
+  const force = !!q || FILTER !== "all";
+  let html = '<a href="#home" data-slug="home" class="navhome">Home</a>';
+  for (const [g, fs] of groups) {
+    const here = fs.filter(f => byF.has(f));
+    if (!here.length) continue;
+    html += `<div class="grp">${esc(g)}</div>`;
+    for (const f of here) {
+      const list = byF.get(f), fresh = list.filter(isNew).length, mine = list.some(p => p.own);
+      const open = force || OPENF.has(f) || list.some(p => p.slug === cur);
+      html += `<details class="fold" data-folder="${esc(f)}"${open ? " open" : ""}><summary><span class="fn">${esc(f)}</span>${mine ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more in here"></span>` : ""}${fresh ? `<span class="new" title="New or changed">${fresh} new</span>` : ""}<span class="cnt">${list.length}</span></summary><div>`;
+      for (const p of list) html += `<a href="#${p.slug}" data-slug="${p.slug}"${p.brief ? ' class="brief" title="Only heard of"' : ""}>${esc(p.title)}${p.own ? `<span class="dot" title="${esc(DATA.viewer.name)} knows more here"></span>` : ""}${isNew(p) ? '<span class="new" title="New or changed since you last opened it">New</span>' : ""}</a>`;
+      html += `</div></details>`;
+    }
   }
-  if (!shown) html += '<p class="muted" style="margin:14px 8px">No pages match.</p>';
-  document.getElementById("list").innerHTML = html;
+  if (!pages.length) html += '<p class="muted" style="margin:14px 8px">No pages match.</p>';
+  const el = document.getElementById("list");
+  el.innerHTML = html;
+  el.querySelectorAll("details.fold").forEach(d => d.addEventListener("toggle", () => {
+    if (force) return;
+    if (d.open) OPENF.add(d.dataset.folder); else OPENF.delete(d.dataset.folder);
+    saveOpen();
+  }));
   markActive();
 }
 function markActive() {
   const cur = location.hash.replace(/^#/, "") || "home";
   document.querySelectorAll("nav a[data-slug]").forEach(a => a.classList.toggle("active", a.dataset.slug === cur));
+  const a = document.querySelector("nav a.active"), d = a && a.closest("details.fold");
+  if (d && !d.open) d.open = true;
 }
 function home() {
   const name = esc(DATA.viewer.name);
@@ -413,6 +463,7 @@ function route() {
   }
   document.querySelector("main").scrollTop = 0;
   document.body.classList.remove("menu-open");
+  const mb = document.getElementById("menu"); if (mb) mb.textContent = "Pages";
   markActive();
 }
 
@@ -460,7 +511,11 @@ document.getElementById("chips").addEventListener("click", e => {
   try { localStorage.setItem(FKEY, FILTER); } catch (x) {}
   renderChips(); renderList();
 });
-document.getElementById("menu").addEventListener("click", () => document.body.classList.toggle("menu-open"));
+document.getElementById("menu").addEventListener("click", () => {
+  const open = document.body.classList.toggle("menu-open");
+  document.getElementById("menu").textContent = open ? "Close" : "Pages";
+  if (open) { setHead(); const a = document.querySelector("nav a.active"); if (a) a.scrollIntoView({ block: "center" }); }
+});
 document.getElementById("logout").addEventListener("click", () => {
   try { localStorage.removeItem(STORE); } catch (e) {}
   memKey = null; DATA = null;
