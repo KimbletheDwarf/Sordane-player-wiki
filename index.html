@@ -367,8 +367,8 @@ function renderChips() {
 const GROUPS = [["Our story", ["Party", "Sessions", "Handouts", "Maps"]], ["People", ["NPCs", "Factions"]],
   ["Places", ["Kingdoms & Places", "Ezdin Districts", "Ezdin Locations", "Ship Row", "World Capitals", "Continents"]],
   ["The world", ["World", "Races", "Deities", "Creatures", "Airships", "Items & Economy"]],
-  ["Crafting guides", ["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft"]], ["Rules", ["Rules"]]];
-const CRAFT = new Set(["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft"]);
+  ["Crafting guides", ["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft", "Spell Materials"]], ["Rules", ["Rules"]]];
+const CRAFT = new Set(["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft", "Spell Materials"]);
 let OPENF = null;
 const openKey = () => "sordane-wiki-open:" + DATA.viewer.id;
 function loadOpen() { try { OPENF = new Set(JSON.parse(localStorage.getItem(openKey()) || '["Party"]')); } catch (e) { OPENF = new Set(["Party"]); } }
