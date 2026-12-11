@@ -97,6 +97,8 @@
   .page section.own { background:var(--teal-wash); border:1px solid #a9cfc4; border-left:5px solid var(--teal); border-radius:8px; padding:10px 16px 2px; margin:22px 0; }
   .page section.own > h2 { color:color-mix(in srgb, var(--me, var(--teal)) 72%, #000); font-size:14px; text-transform:uppercase; letter-spacing:.08em; margin:4px 0 6px; }
   .page section.own { background:color-mix(in srgb, var(--me, var(--teal)) 11%, #fbf6ec) !important; border-color:color-mix(in srgb, var(--me, var(--teal)) 35%, #fbf6ec) !important; border-left:5px solid var(--me, var(--teal)) !important; }
+  .page .hint { background:color-mix(in srgb, var(--hc) 12%, #fbf6ec); border-left:5px solid var(--hc); border-radius:6px; padding:8px 14px; margin:18px 0; font:14px system-ui,sans-serif; }
+  .page .hint span { font-weight:700; text-transform:uppercase; letter-spacing:.06em; font-size:12px; margin-right:4px; }
   .page .chip { text-transform:none; letter-spacing:0; font:12px system-ui,sans-serif; border:1px solid currentColor; border-radius:10px; padding:1px 8px; margin-left:6px; vertical-align:2px; }
   .page .only { font:600 12px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:color-mix(in srgb, var(--me, var(--teal)) 72%, #000); border-top:1px solid color-mix(in srgb, var(--me, var(--teal)) 35%, #fbf6ec); margin:12px 0 4px; padding-top:10px; }
   .page section.own > h2::before { content:"✦ "; }
@@ -355,7 +357,11 @@ function shownFor(layer, n, pid) {
     if (teaser === general) return none; /* nothing beyond what everyone knows */
     return { general: teaser, expert: dropLead(general, teaser), expertTopic: ((layer.topics || {})[hit] || {}).label || hit, brief: false };
   }
-  return { general: teaser, expert: "", expertTopic: "", brief: !!teaser && teaser !== general };
+  /* who else in the crew knows this topic properly: shown as a hint bar in their colour */
+  const more = !!teaser && teaser !== general;
+  const hints = more ? Object.keys(layer.players || {}).filter(q => q !== pid && t.some(x => ((layer.player_topics || {})[q] || []).includes(x)))
+    .map(q => ({ name: layer.players[q].name, color: colorOf(layer, q) })) : [];
+  return { general: teaser, expert: "", expertTopic: "", brief: more, hints };
 }
 /* each character's colour, used for everything that is theirs alone */
 const DEFAULT_COLORS = { gulruc: "#b8860b", ulfgar: "#2f6fa5", ember: "#c2410c", kitani: "#3f7d3a", olarius: "#6b4fa0" };
@@ -372,7 +378,7 @@ function buildPlayer(layer, pid) {
     let slug = slugify(n.title);
     while (used.has(slug)) slug += "-2";
     used.add(slug);
-    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, expert: shown.expert, expertTopic: shown.expertTopic, mine, brief: shown.brief, _i: i });
+    visible.set(i, { slug, title: n.title, folder: n.folder || "General", general, expert: shown.expert, expertTopic: shown.expertTopic, mine, brief: shown.brief, hints: shown.hints || [], _i: i });
   });
   const lookup = new Map();
   notes.forEach((n, i) => {
@@ -416,6 +422,11 @@ function leakCheck(layer, pid, pages) {
   return found;
 }
 
+function hintBar(hints) {
+  const who = hints.map(x => `<b style="color:color-mix(in srgb, ${x.color} 72%, #000)">${esc(x.name)}</b>`);
+  const names = who.length > 1 ? who.slice(0, -1).join(", ") + " or " + who[who.length - 1] : who[0];
+  return `<div class="hint" style="--hc:${hints[0].color}"><span>Hint:</span> ${names} might know more about this.</div>`;
+}
 function payloadFor(layer, pid, pages, stamp) {
   const p = layer.players[pid];
   return { site: layer.site_title, viewer: { id: pid, name: p.name, color: colorOf(layer, pid), topics: viewerTopics(layer, pid) }, built: stamp, pages: pages.map(({ _i, ...rest }) => rest), assets: pages.assets };
@@ -682,7 +693,8 @@ function renderPreview() {
   else if (!page) h += `<div class="empty">Not on ${esc(pl.name)}'s wiki. There's nothing here for them yet.</div>`;
   else {
     h += `<div class="page" style="--me:${colorOf(LAYER, pid)}"><h1>${esc(page.title)}</h1><div class="crumb">${esc(page.folder)}</div>${md(page.general)}`;
-    if (page.brief && !page.mine) h += `<p class="heard">That's about all ${esc(pl.name)} has heard. Someone in the crew might know more.</p>`;
+    if (page.hints && page.hints.length) h += hintBar(page.hints);
+    else if (page.brief && !page.mine) h += `<p class="heard">That's about all ${esc(pl.name)} has heard.</p>`;
     if (page.expert || page.mine) {
       h += `<section class="own"><h2>What ${esc(pl.name)} knows${page.expertTopic ? ` <span class="chip">${esc(page.expertTopic)}</span>` : ""}</h2>`;
       if (page.expert) h += md(page.expert);

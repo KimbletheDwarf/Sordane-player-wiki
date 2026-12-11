@@ -37,6 +37,8 @@
   nav a:hover { background:var(--paper-2); }
   nav a.active { background:var(--terra); color:#fff; }
   nav a .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--me); margin-left:6px; vertical-align:middle; }
+  .hint { background:color-mix(in srgb, var(--hc) 12%, var(--paper-3)); border-left:5px solid var(--hc); border-radius:6px; padding:9px 14px; margin:20px 0; font:14.5px system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .hint span { font-weight:700; text-transform:uppercase; letter-spacing:.06em; font-size:12px; margin-right:4px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
   .chips button { font:13px system-ui,-apple-system,"Segoe UI",sans-serif; border:1px solid var(--rule); background:var(--paper-3); color:var(--ink); border-radius:14px; padding:4px 10px; cursor:pointer; min-height:30px; }
   .chips button.on { background:var(--me); border-color:var(--me); color:#fff; }
@@ -388,7 +390,11 @@ function route() {
   else {
     const name = esc(DATA.viewer.name);
     let h = `<h1>${esc(p.title)}</h1><div class="crumb">${esc(p.folder)}</div>${md(p.general)}`;
-    if (p.brief && !p.mine) h += `<p class="heard">That's about all ${name} has heard. Someone in the crew might know more.</p>`;
+    if (p.hints && p.hints.length) {
+      const who = p.hints.map(x => `<b style="color:color-mix(in srgb, ${x.color} 72%, #000)">${esc(x.name)}</b>`);
+      const names = who.length > 1 ? who.slice(0, -1).join(", ") + " or " + who[who.length - 1] : who[0];
+      h += `<div class="hint" style="--hc:${p.hints[0].color}"><span>Hint:</span> ${names} might know more about this.</div>`;
+    } else if (p.brief && !p.mine) h += `<p class="heard">That's about all ${name} has heard.</p>`;
     if (p.expert || p.mine) {
       h += `<section class="own"><h2>What ${name} knows${p.expertTopic ? ` <span class="chip">${esc(p.expertTopic)}</span>` : ""}</h2>`;
       if (p.expert) h += md(p.expert);
