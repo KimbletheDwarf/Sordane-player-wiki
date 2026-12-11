@@ -65,6 +65,7 @@
   li.fresh, tr.fresh { box-shadow:none; }
   tr.fresh td { background:#fbe7a1; }
   .freshnote { font:13px system-ui,-apple-system,sans-serif; background:#fbe7a1; border-radius:6px; padding:4px 10px; display:inline-block; margin:0 0 14px; color:var(--ink); }
+  .freshtag { display:inline-block; margin-left:10px; font:700 11px system-ui,-apple-system,sans-serif; text-transform:uppercase; letter-spacing:.05em; color:#fff; background:var(--terra); border-radius:8px; padding:2px 8px; vertical-align:1px; }
   .linkbtn { background:none; border:0; padding:0; color:var(--teal); font:inherit; font-size:14px; cursor:pointer; text-decoration:underline; }
   nav a.active .dot { background:#fff; }
   nav a.brief { color:var(--ink-soft); font-style:italic; }
@@ -460,8 +461,8 @@ function route() {
     el.innerHTML = h;
     document.title = p.title + " · " + DATA.viewer.name;
     highlight(p, el);
-    if (el.querySelector(".fresh")) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">Highlighted: new since you last read this page</div>');
-    else if (!SEEN[p.slug]) el.querySelector(".crumb").insertAdjacentHTML("afterend", '<div class="freshnote">New page</div>');
+    if (el.querySelector(".fresh")) el.querySelector(".crumb").insertAdjacentHTML("beforeend", '<span class="freshtag" title="Highlighted lines are new since you last read this page">New lines highlighted</span>');
+    else if (!SEEN[p.slug]) el.querySelector(".crumb").insertAdjacentHTML("beforeend", '<span class="freshtag" title="This page is new since your last visit">New page</span>');
     OPEN = p;
   }
   document.querySelector("main").scrollTop = 0;
