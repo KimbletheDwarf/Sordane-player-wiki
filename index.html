@@ -351,6 +351,7 @@ function passes(p) {
   if (FILTER === "more") return p.own;
   if (FILTER === "only") return !!p.mine;
   if (FILTER === "new") return isNew(p);
+  if (FILTER === "craft") return CRAFT.has(p.folder);
   if (FILTER.startsWith("t:")) return p.expertTopic === FILTER.slice(2);
   return true;
 }
@@ -358,13 +359,15 @@ function renderChips() {
   const name = DATA.viewer.name, topics = [...new Set(DATA.pages.map(p => p.expertTopic).filter(Boolean))];
   const n = f => DATA.pages.filter(p => { const keep = FILTER; FILTER = f; const r = passes(p); FILTER = keep; return r; }).length;
   const fresh = DATA.pages.filter(isNew).length;
-  const opts = [["all", "All"], ...(fresh || FILTER === "new" ? [["new", "New"]] : []), ["more", `${name} knows more`], ...topics.map(t => ["t:" + t, t]), ["only", `Only ${name}`]];
+  const opts = [["all", "All"], ...(fresh || FILTER === "new" ? [["new", "New"]] : []), ["more", `${name} knows more`], ["craft", "Crafting guides"], ...topics.map(t => ["t:" + t, t]), ["only", `Only ${name}`]];
   if (!opts.some(([k]) => k === FILTER)) FILTER = "all";
   document.getElementById("chips").innerHTML = opts.map(([k, label]) => `<button type="button" data-f="${esc(k)}" class="${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}">${esc(label)}${k === "all" ? "" : ` <small>${n(k)}</small>`}</button>`).join("");
 }
 const GROUPS = [["Our story", ["Party", "Sessions", "Handouts", "Maps"]], ["People", ["NPCs", "Factions"]],
   ["Places", ["Kingdoms & Places", "Ezdin Districts", "Ezdin Locations", "Ship Row", "World Capitals", "Continents"]],
-  ["The world", ["World", "Races", "Deities", "Creatures", "Herbs & Plants", "Airships", "Items & Economy"]], ["Rules", ["Rules", "Herbcraft", "Salvage & Crafting", "Spellcraft"]]];
+  ["The world", ["World", "Races", "Deities", "Creatures", "Airships", "Items & Economy"]],
+  ["Crafting guides", ["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft"]], ["Rules", ["Rules"]]];
+const CRAFT = new Set(["Herbcraft", "Herbs & Plants", "Salvage & Crafting", "Spellcraft"]);
 let OPENF = null;
 const openKey = () => "sordane-wiki-open:" + DATA.viewer.id;
 function loadOpen() { try { OPENF = new Set(JSON.parse(localStorage.getItem(openKey()) || '["Party"]')); } catch (e) { OPENF = new Set(["Party"]); } }
